@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
@@ -15,6 +16,7 @@ import { BuyWaterScreen } from '../screens/user/BuyWaterScreen';
 import { ShareWaterScreen } from '../screens/user/ShareWaterScreen';
 import { WaterStatisticsScreen } from '../screens/user/WaterStatisticsScreen';
 import { ProfileScreen } from '../screens/user/ProfileScreen';
+import { LanguageSwitcher } from '../components/LanguageSwitcher';
 import { colors, spacing, borderRadius } from '../constants/theme';
 import type {
   RootStackParamList,
@@ -54,6 +56,7 @@ export function AuthNavigator() {
 }
 
 function UserTabs() {
+  const { t } = useTranslation();
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
@@ -80,21 +83,22 @@ function UserTabs() {
         },
       })}
     >
-      <Tab.Screen name="Home" component={DashboardScreen} options={{ tabBarLabel: 'Home' }} />
-      <Tab.Screen name="MyTaps" component={MyTapsScreen} options={{ tabBarLabel: 'My Taps' }} />
-      <Tab.Screen name="Report" component={WaterStatisticsScreen} options={{ tabBarLabel: 'Report' }} />
-      <Tab.Screen name="BuyWater" component={BuyWaterScreen} options={{ tabBarLabel: 'Buy Water' }} />
-      <Tab.Screen name="ShareWater" component={ShareWaterScreen} options={{ tabBarLabel: 'Share' }} />
-      <Tab.Screen name="Notifications" component={NotificationsScreen} options={{ tabBarLabel: 'Alerts' }} />
+      <Tab.Screen name="Home" component={DashboardScreen} options={{ tabBarLabel: t('tabHome') }} />
+      <Tab.Screen name="MyTaps" component={MyTapsScreen} options={{ tabBarLabel: t('tabMyTaps') }} />
+      <Tab.Screen name="Report" component={WaterStatisticsScreen} options={{ tabBarLabel: t('tabReport') }} />
+      <Tab.Screen name="BuyWater" component={BuyWaterScreen} options={{ tabBarLabel: t('tabBuyWater') }} />
+      <Tab.Screen name="ShareWater" component={ShareWaterScreen} options={{ tabBarLabel: t('tabShare') }} />
+      <Tab.Screen name="Notifications" component={NotificationsScreen} options={{ tabBarLabel: t('tabAlerts') }} />
     </Tab.Navigator>
   );
 }
 
 function HeaderProfile({ onPress }: { onPress: () => void }) {
+  const { t } = useTranslation();
   return (
     <TouchableOpacity onPress={onPress} style={styles.profileButton} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="button" activeOpacity={0.8}>
       <Ionicons name="person-circle" size={18} color="#fff" />
-      <Text style={styles.profileButtonText}>My Profile</Text>
+      <Text style={styles.profileButtonText}>{t('myProfile')}</Text>
     </TouchableOpacity>
   );
 }
@@ -115,11 +119,12 @@ function UserTabsWrapper() {
             <Ionicons name="water" size={16} color="#fff" />
           </View>
           <View>
-            <Text style={styles.userHeaderTitle}>Smart Water Monitoring</Text>
+            <Text style={styles.userHeaderTitle}>IVOMO</Text>
             <Text style={styles.userHeaderSub}>Application</Text>
           </View>
         </View>
         <View style={styles.userHeaderRight}>
+          <LanguageSwitcher />
           <HeaderProfile onPress={() => setShowProfile(true)} />
         </View>
       </LinearGradient>

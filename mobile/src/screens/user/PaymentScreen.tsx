@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { View, Text, StyleSheet, Alert, ScrollView, TextInput, KeyboardAvoidingView, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -18,6 +19,7 @@ export function PaymentScreen() {
   const [user, setUser] = useState<WaterUser | null>(null);
   const [loading, setLoading] = useState(false);
   const [customAmount, setCustomAmount] = useState('');
+  const { t } = useTranslation();
 
   React.useEffect(() => {
     if (!customerId) return;
@@ -35,7 +37,7 @@ export function PaymentScreen() {
   const handlePay = async () => {
     if (!customerId || !user) return;
     if (!payAmount || payAmount <= 0) {
-      Alert.alert('Invalid amount', 'Enter a valid amount to pay.');
+      Alert.alert(t('invalidAmount'), t('enterValidAmount'));
       return;
     }
     setLoading(true);
@@ -43,11 +45,11 @@ export function PaymentScreen() {
       const record = await processPayment(customerId, 'manual', payAmount);
       setCustomAmount('');
       Alert.alert(
-        'Payment Successful',
-        `FRW ${record.amountPaid.toLocaleString()} paid. Water supply has been restored.\n\nTransaction: ${record.transactionId}`
+        t('paymentSuccessful'),
+        `${t('paymentRestored', { amount: record.amountPaid.toLocaleString() })}\n\n${t('transaction')}: ${record.transactionId}`
       );
     } catch (e: unknown) {
-      Alert.alert('Payment failed', e instanceof Error ? e.message : 'Unknown error');
+      Alert.alert(t('paymentFailed'), e instanceof Error ? e.message : t('unknownError'));
     } finally {
       setLoading(false);
     }
@@ -63,8 +65,8 @@ export function PaymentScreen() {
                 <Ionicons name="receipt" size={24} color="#fff" />
               </View>
               <View>
-                <Text style={styles.headerTitle}>Pay Bill</Text>
-                <Text style={styles.headerSub}>Manual payment entry</Text>
+                <Text style={styles.headerTitle}>{t('payBill')}</Text>
+                <Text style={styles.headerSub}>{t('manualPaymentEntry')}</Text>
               </View>
             </View>
             <View style={styles.headerAppRow}>
@@ -77,26 +79,26 @@ export function PaymentScreen() {
         <FadeInView delay={350}>
           <Card variant="elevated" style={styles.billCard}>
             <View style={styles.billRow}>
-              <Text style={styles.billLabel}>Customer</Text>
+              <Text style={styles.billLabel}>{t('customer')}</Text>
               <Text style={styles.billValue}>{customerId}</Text>
             </View>
             <View style={styles.billRow}>
-              <Text style={styles.billLabel}>Period</Text>
+              <Text style={styles.billLabel}>{t('period')}</Text>
               <Text style={styles.billValue}>{monthLabel}</Text>
             </View>
             <View style={styles.billRow}>
-              <Text style={styles.billLabel}>Usage</Text>
+              <Text style={styles.billLabel}>{t('usage')}</Text>
               <Text style={styles.billValue}>{formatJerrycans(litersToJerrycans(report?.totalLiters ?? user?.totalLiters ?? 0))}</Text>
             </View>
             <View style={styles.billDivider} />
             <View style={styles.amountRow}>
-              <Text style={styles.billLabel}>Suggested Bill</Text>
+              <Text style={styles.billLabel}>{t('suggestedBill')}</Text>
               <Text style={styles.amount}>{formatCurrency(suggestedAmount)}</Text>
             </View>
             {isPaid && (
               <View style={styles.paidBadge}>
                 <Ionicons name="checkmark-circle" size={18} color={colors.success} />
-                <Text style={styles.paidText}>Already paid</Text>
+                <Text style={styles.paidText}>{t('alreadyPaid')}</Text>
               </View>
             )}
           </Card>
@@ -111,8 +113,8 @@ export function PaymentScreen() {
                     <Ionicons name="cash" size={22} color="#fff" />
                   </LinearGradient>
                   <View style={styles.payMeta}>
-                    <Text style={styles.payTitle}>Enter Payment Amount</Text>
-                    <Text style={styles.payText}>Enter the amount you want to pay or leave blank to use the suggested bill.</Text>
+                    <Text style={styles.payTitle}>{t('enterPaymentAmount')}</Text>
+                    <Text style={styles.payText}>{t('paymentInfo')}</Text>
                   </View>
                 </View>
                 <View style={styles.amountInputWrap}>
@@ -127,7 +129,7 @@ export function PaymentScreen() {
                   />
                 </View>
                 <Button
-                  title={`Pay ${formatCurrency(payAmount || 0)}`}
+                  title={`${t('pay')} ${formatCurrency(payAmount || 0)}`}
                   onPress={handlePay}
                   loading={loading}
                   disabled={loading}
@@ -143,7 +145,7 @@ export function PaymentScreen() {
                 <View style={styles.infoRow}>
                   <Ionicons name="information-circle" size={18} color={colors.primary} />
                   <Text style={styles.infoText}>
-                    This is a static/offline payment for testing. Enter any amount. Payment restores water supply immediately.
+                    {t('paymentInfo')}
                   </Text>
                 </View>
               </Card>

@@ -1,5 +1,6 @@
-import React, { useRef, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, Animated } from 'react-native';
+import React from 'react';
+import { View, Text, StyleSheet, ScrollView } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -8,20 +9,23 @@ import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
 import { FadeInView } from '../../components/FadeInView';
 import { AnimatedWaterWave } from '../../components/AnimatedWaterWave';
+import { LanguageSwitcher } from '../../components/LanguageSwitcher';
 import { colors, spacing, typography, borderRadius } from '../../constants/theme';
 
 type Props = {
   navigation: NativeStackNavigationProp<AuthStackParamList, 'Welcome'>;
 };
 
-const features = [
-  { icon: 'water' as const, title: 'Real-time tracking', desc: 'Monitor usage live from your meter' },
-  { icon: 'document-text' as const, title: 'Monthly bills', desc: 'Detailed usage reports & costs' },
-  { icon: 'flash' as const, title: 'Instant payment', desc: 'Pay bills & restore water supply' },
-  { icon: 'notifications' as const, title: 'Smart alerts', desc: 'Get notified every 5 liters used' },
-];
-
 export function WelcomeScreen({ navigation }: Props) {
+  const { t } = useTranslation();
+
+  const features = [
+    { icon: 'water' as const, title: t('feature1Title'), desc: t('feature1Desc') },
+    { icon: 'document-text' as const, title: t('feature2Title'), desc: t('feature2Desc') },
+    { icon: 'flash' as const, title: t('feature3Title'), desc: t('feature3Desc') },
+    { icon: 'notifications' as const, title: t('feature4Title'), desc: t('feature4Desc') },
+  ];
+
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content} bounces={false}>
       <LinearGradient
@@ -44,29 +48,29 @@ export function WelcomeScreen({ navigation }: Props) {
           </View>
         </FadeInView>
         <FadeInView delay={400}>
-          <Text style={styles.heroTitle}>Smart Water</Text>
-          <Text style={styles.heroSubtitle}>Monitoring Application</Text>
+          <Text style={styles.heroTitle}>{t('welcomeTitle')}</Text>
+          <Text style={styles.heroSubtitle}>{t('welcomeSubtitle')}</Text>
           <View style={styles.heroTagRow}>
             <View style={styles.heroTag}>
               <Ionicons name="water" size={10} color="rgba(255,255,255,0.9)" />
-              <Text style={styles.heroTagText}>Billing</Text>
+              <Text style={styles.heroTagText}>{t('heroTagBilling')}</Text>
             </View>
             <View style={styles.heroTag}>
               <Ionicons name="pulse" size={10} color="rgba(255,255,255,0.9)" />
-              <Text style={styles.heroTagText}>Monitoring</Text>
+              <Text style={styles.heroTagText}>{t('heroTagMonitoring')}</Text>
             </View>
             <View style={styles.heroTag}>
               <Ionicons name="flash" size={10} color="rgba(255,255,255,0.9)" />
-              <Text style={styles.heroTagText}>Control</Text>
+              <Text style={styles.heroTagText}>{t('heroTagControl')}</Text>
             </View>
           </View>
         </FadeInView>
         <FadeInView delay={600}>
           <View style={styles.heroStats}>
             {[
-              { value: '24/7', label: 'Monitoring' },
-              { value: 'IoT', label: 'ESP32 Meters' },
-              { value: 'Auto', label: 'Valve Control' },
+              { value: '24/7', label: t('statMonitoring') },
+              { value: 'IoT', label: t('statEsp32') },
+              { value: 'Auto', label: t('statValve') },
             ].map((stat, i) => (
               <React.Fragment key={stat.label}>
                 {i > 0 && <View style={styles.heroStatDivider} />}
@@ -77,6 +81,9 @@ export function WelcomeScreen({ navigation }: Props) {
               </React.Fragment>
             ))}
           </View>
+        </FadeInView>
+        <FadeInView delay={800}>
+          <LanguageSwitcher />
         </FadeInView>
       </LinearGradient>
 
@@ -92,10 +99,10 @@ export function WelcomeScreen({ navigation }: Props) {
               >
                 <Ionicons name="sparkles" size={20} color="#fff" />
               </LinearGradient>
-              <Text style={styles.cardTitle}>Manage your water smarter</Text>
+              <Text style={styles.cardTitle}>{t('featureCardTitle')}</Text>
             </View>
             <View style={styles.featuresGrid}>
-              {features.map((f, idx) => (
+              {features.map((f) => (
                 <View key={f.title} style={styles.featureItem}>
                   <View style={styles.featureIconWrap}>
                     <Ionicons name={f.icon} size={20} color={colors.primary} />
@@ -112,13 +119,13 @@ export function WelcomeScreen({ navigation }: Props) {
 
         <FadeInView delay={1000}>
           <Text style={styles.prompt}>
-            Sign in to your account or create one to get started
+            {t('promptText')}
           </Text>
         </FadeInView>
 
         <FadeInView delay={1100}>
           <Button
-            title="Login"
+            title={t('signIn')}
             onPress={() => navigation.navigate('Login')}
             fullWidth
             icon="log-in"
@@ -127,7 +134,7 @@ export function WelcomeScreen({ navigation }: Props) {
         </FadeInView>
         <FadeInView delay={1200}>
           <Button
-            title="Create Account"
+            title={t('createAccount')}
             variant="outline"
             onPress={() => navigation.navigate('Register')}
             fullWidth

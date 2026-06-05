@@ -12,6 +12,7 @@ import { getUserByCustomerId, getUserByUid, subscribeToUser, unlinkWaterTap } fr
 import { getDeviceById, sendDeviceCommand, updateDeviceSettings } from '../../services/deviceService';
 import { borderRadius, colors, spacing, typography } from '../../constants/theme';
 import { formatCurrency, formatLiters, litersToJerrycans as litersToJerrycansUtil, formatJerrycans } from '../../utils/format';
+import { useTranslation } from 'react-i18next';
 import type { DeviceStatus, WaterUser } from '../../types';
 
 const LITERS_PER_JERRYCAN = 20;
@@ -67,6 +68,7 @@ type Props = {
 };
 
 export function WaterTrackerScreen({ navigation }: Props) {
+  const { t } = useTranslation();
   const { customerId: authCustomerId, waterUser: initial, user: sessionUser } = useAuth();
   const [user, setUser] = useState<WaterUser | null>(initial);
   const [customerId, setCustomerId] = useState<string | null>(authCustomerId);
@@ -200,9 +202,9 @@ export function WaterTrackerScreen({ navigation }: Props) {
 
   useEffect(() => {
     if (!testMode) return;
-    addEvent('test_mode_on', 'Test mode activated');
+    addEvent('test_mode_on', `${t('testMode')} activated`);
     return () => {
-      addEvent('test_mode_off', 'Test mode deactivated, switched to device');
+      addEvent('test_mode_off', `${t('testMode')} deactivated, switched to device`);
     };
   }, [testMode]);
 
@@ -218,12 +220,12 @@ export function WaterTrackerScreen({ navigation }: Props) {
   const handleGlobalSetAllowance = async () => {
     const val = parseFloat(allowanceInput);
     if (isNaN(val) || val <= 0) {
-      Alert.alert('Invalid', 'Enter a valid allowance in liters');
+      Alert.alert(t('invalid'), 'Enter a valid allowance in liters');
       return;
     }
     setDailyAllowance(val);
     setEditingAllowance(false);
-    addEvent('allowance_set', `Daily allowance set to ${formatLiters(val)} (${litersToJerrycans(val)} jerrycans)`, val);
+    addEvent('allowance_set', `${t('allowanceSet', { liters: formatLiters(val) })} (${litersToJerrycans(val)} ${t('jerrycans')})`, val);
 
     if (!testMode && tapIds.length > 0) {
       let synced = 0;
@@ -239,24 +241,24 @@ export function WaterTrackerScreen({ navigation }: Props) {
           synced++;
         } catch { }
       }
-      setAllowanceMessage(`Allowance set to ${formatLiters(val)} on ${synced} tap(s)`);
+      setAllowanceMessage(`${t('allowanceSet', { liters: formatLiters(val) })} on ${synced} tap(s)`);
     } else {
-      setAllowanceMessage(`Allowance set to ${formatLiters(val)}`);
+      setAllowanceMessage(t('allowanceSet', { liters: formatLiters(val) }));
     }
     setTimeout(() => setAllowanceMessage(null), 3000);
   };
 
   const handleGlobalRemoveAllowance = () => {
-    Alert.alert('Remove allowance?', 'The daily limit will be cleared for all taps.', [
-      { text: 'Cancel', style: 'cancel' },
+    Alert.alert(t('allowanceRemoved'), t('allowanceRemoved'), [
+      { text: t('cancel'), style: 'cancel' },
       {
-        text: 'Remove',
+        text: t('remove'),
         style: 'destructive',
         onPress: async () => {
           setDailyAllowance(null);
           setAllowanceInput('');
           setEditingAllowance(false);
-          addEvent('allowance_removed', 'Daily allowance removed');
+          addEvent('allowance_removed', t('allowanceRemoved'));
           if (!testMode && tapIds.length > 0) {
             let synced = 0;
             for (const id of tapIds) {
@@ -268,7 +270,7 @@ export function WaterTrackerScreen({ navigation }: Props) {
                 synced++;
               } catch { }
             }
-            Alert.alert('Allowance Removed', `Cleared from ${synced} tap(s).`);
+            Alert.alert(t('allowanceRemoved'), `Cleared from ${synced} tap(s).`);
           }
         },
       },
@@ -284,10 +286,10 @@ export function WaterTrackerScreen({ navigation }: Props) {
       const tapName = updated.tapName || deviceId;
       addEvent(
         valveCommand === 'OPEN' ? 'valve_open' : 'valve_close',
-        `${tapName}: valve ${valveCommand === 'OPEN' ? 'opened' : 'closed'}`
+        `${tapName}: ${t('valve')} ${valveCommand === 'OPEN' ? 'opened' : 'closed'}`
       );
     } catch (error) {
-      Alert.alert('Error', error instanceof Error ? error.message : 'Failed to update valve');
+      Alert.alert(t('error'), error instanceof Error ? error.message : 'Failed to update valve');
     } finally {
       setBusyDeviceId(null);
     }
@@ -307,14 +309,14 @@ export function WaterTrackerScreen({ navigation }: Props) {
       }));
       const tapName = updated.tapName || deviceId;
       if (allowedLiters !== null) {
-        addEvent('allowance_set', `${tapName}: allowance set to ${formatLiters(allowedLiters)} (${litersToJerrycans(allowedLiters)} jerrycans)`, allowedLiters);
-        Alert.alert('Saved', `${tapName}: allowance set to ${formatLiters(allowedLiters)}`);
+        addEvent('allowance_set', `${tapName}: ${t('allowanceSet', { liters: formatLiters(allowedLiters) })} (${litersToJerrycans(allowedLiters)} ${t('jerrycans')})`, allowedLiters);
+        Alert.alert(t('success'), `${tapName}: allowance set to ${formatLiters(allowedLiters)}`);
       } else {
-        addEvent('allowance_removed', `${tapName}: allowance removed`);
-        Alert.alert('Saved', `${tapName}: allowance cleared`);
+        addEvent('allowance_removed', `${tapName}: ${t('allowanceRemoved')}`);
+        Alert.alert(t('success'), `${tapName}: allowance cleared`);
       }
     } catch (error) {
-      Alert.alert('Error', error instanceof Error ? error.message : 'Failed to update allowance');
+      Alert.alert(t('error'), error instanceof Error ? error.message : 'Failed to update allowance');
     } finally {
       setBusyDeviceId(null);
     }
@@ -322,21 +324,21 @@ export function WaterTrackerScreen({ navigation }: Props) {
 
   const handleTapDelete = (deviceId: string) => {
     if (!customerId) {
-      Alert.alert('Error', 'Customer profile not loaded. Try again.');
+      Alert.alert(t('error'), 'Customer profile not loaded. Try again.');
       return;
     }
     const detail = deviceDetails[deviceId];
     const tapName = user?.tapDetails?.find(td => td.deviceId === deviceId)?.tapName || detail?.tapName || deviceId;
-    Alert.alert(`Remove ${tapName}?`, 'This tap will be unlinked from your account.', [
-      { text: 'Cancel', style: 'cancel' },
+    Alert.alert(`Remove ${tapName}?`, t('removeTapMessage'), [
+      { text: t('cancel'), style: 'cancel' },
       {
-        text: 'Remove',
+        text: t('remove'),
         style: 'destructive',
         onPress: async () => {
           try {
             await unlinkWaterTap(customerId, deviceId);
           } catch (error) {
-            Alert.alert('Error', error instanceof Error ? error.message : 'Failed to remove tap');
+            Alert.alert(t('error'), error instanceof Error ? error.message : 'Failed to remove tap');
             return;
           }
           setDeviceDetails((prev) => {
@@ -357,7 +359,7 @@ export function WaterTrackerScreen({ navigation }: Props) {
   const handleSimulateWater = (liters: number) => {
     setSimulatedLiters((prev) => {
       if (dailyAllowance !== null && dailyAllowance > 0 && prev >= dailyAllowance) {
-        addEvent('valve_close', 'Valve closed (limit reached)');
+        addEvent('valve_close', `${t('valve')} closed (${t('allowanceReached')})`);
         return prev;
       }
       const next = prev + liters;
@@ -365,15 +367,15 @@ export function WaterTrackerScreen({ navigation }: Props) {
         const clamped = dailyAllowance - prev;
         const jerrycans = clamped / LITERS_PER_JERRYCAN;
         const label = jerrycans >= 1
-          ? `${formatLiters(clamped)} used (${jerrycans.toFixed(1)} jerrycan${jerrycans !== 1 ? 's' : ''})`
+          ? `${formatLiters(clamped)} used (${jerrycans.toFixed(1)} ${jerrycans !== 1 ? t('jerrycans') : t('jerrycan')})`
           : `${formatLiters(clamped)} used`;
         addEvent('water_used', label, clamped);
-        addEvent('valve_close', 'Valve closed (limit reached)');
+        addEvent('valve_close', `${t('valve')} closed (${t('allowanceReached')})`);
         return dailyAllowance;
       }
       const jerrycans = liters / LITERS_PER_JERRYCAN;
       const label = jerrycans >= 1
-        ? `${formatLiters(liters)} used (${jerrycans.toFixed(1)} jerrycan${jerrycans !== 1 ? 's' : ''})`
+        ? `${formatLiters(liters)} used (${jerrycans.toFixed(1)} ${jerrycans !== 1 ? t('jerrycans') : t('jerrycan')})`
         : `${formatLiters(liters)} used`;
       addEvent('water_used', label, liters);
       return next;
@@ -382,22 +384,22 @@ export function WaterTrackerScreen({ navigation }: Props) {
 
   const handleSimulateValve = (action: 'OPEN' | 'CLOSE') => {
     if (action === 'OPEN' && dailyAllowance !== null && dailyAllowance > 0 && simulatedLiters >= dailyAllowance) {
-      Alert.alert('Limit Reached', 'Cannot open valve — daily allowance has been exceeded.');
+      Alert.alert(t('allowanceReached'), t('allowanceReached'));
       return;
     }
-    addEvent(action === 'OPEN' ? 'valve_open' : 'valve_close', `Valve ${action === 'OPEN' ? 'opened' : 'closed'}`);
+    addEvent(action === 'OPEN' ? 'valve_open' : 'valve_close', `${t('valve')} ${action === 'OPEN' ? 'opened' : 'closed'}`);
   };
 
   const handleReset = () => {
-    Alert.alert('Reset today?', 'All simulated usage and events will be cleared.', [
-      { text: 'Cancel', style: 'cancel' },
+    Alert.alert(t('resetToday'), t('resetToday'), [
+      { text: t('cancel'), style: 'cancel' },
       {
         text: 'Reset',
         style: 'destructive',
         onPress: () => {
           setSimulatedLiters(0);
           setEvents([]);
-          addEvent('reset', 'Today\'s data reset');
+          addEvent('reset', t('resetToday'));
         },
       },
     ]);
@@ -420,15 +422,15 @@ export function WaterTrackerScreen({ navigation }: Props) {
             <Ionicons name="speedometer" size={26} color="#fff" />
           </View>
           <View>
-            <Text style={styles.headerTitle}>Water Tracker</Text>
+            <Text style={styles.headerTitle}>{t('waterTracker')}</Text>
             <Text style={styles.headerSub}>
-              {testMode ? 'Simulation mode' : (deviceOnline ? 'Live from device' : 'No device data')}
+              {testMode ? t('simulationMode') : (deviceOnline ? t('liveFromDevice') : t('noDeviceData'))}
             </Text>
           </View>
         </View>
         <View style={styles.headerAppRow}>
           <Ionicons name="water" size={10} color="rgba(255,255,255,0.5)" />
-          <Text style={styles.headerAppName}>Smart Water Monitoring Application</Text>
+          <Text style={styles.headerAppName}>{t('appSubtitle')}</Text>
           <Text style={styles.headerDate}>{new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</Text>
         </View>
       </LinearGradient>
@@ -438,13 +440,13 @@ export function WaterTrackerScreen({ navigation }: Props) {
           <Card variant="elevated" style={styles.usageCard}>
             <View style={styles.usageHeader}>
               <Ionicons name="water" size={22} color={colors.primary} />
-              <Text style={styles.sectionTitle}>Today's Usage</Text>
+              <Text style={styles.sectionTitle}>{t('todayUsage')}</Text>
             </View>
             <View style={styles.usageDisplay}>
               <View style={styles.usageMain}>
                 <Text style={styles.usageLiters}>{formatLiters(todayLiters)}</Text>
                 <Text style={styles.usageJerrycans}>
-                  {todayJerrycans} jerrycan{parseFloat(todayJerrycans) !== 1 ? 's' : ''}
+                  {todayJerrycans} {parseFloat(todayJerrycans) !== 1 ? t('jerrycans') : t('jerrycan')}
                 </Text>
               </View>
             </View>
@@ -470,7 +472,7 @@ export function WaterTrackerScreen({ navigation }: Props) {
                 {allowanceReached && (
                   <View style={styles.allowanceReachedBadge}>
                     <Ionicons name="alert-circle" size={14} color="#fff" />
-                    <Text style={styles.allowanceReachedText}>Limit reached</Text>
+                    <Text style={styles.allowanceReachedText}>{t('allowanceReached')}</Text>
                   </View>
                 )}
               </View>
@@ -483,14 +485,14 @@ export function WaterTrackerScreen({ navigation }: Props) {
             <Card variant="elevated" style={styles.statCard}>
               <Ionicons name="water" size={20} color={colors.secondary} />
               <Text style={styles.statValue}>{todayJerrycans}</Text>
-              <Text style={styles.statLabel}>Jerrycans</Text>
+              <Text style={styles.statLabel}>{t('jerrycans')}</Text>
             </Card>
           </FadeInView>
           <FadeInView delay={350} style={{ flex: 1 }}>
             <Card variant="elevated" style={styles.statCard}>
               <Ionicons name="cash" size={20} color={colors.success} />
               <Text style={styles.statValue}>{formatCurrency(todayCost)}</Text>
-              <Text style={styles.statLabel}>Today's Cost</Text>
+              <Text style={styles.statLabel}>{t('todayCost')}</Text>
             </Card>
           </FadeInView>
         </View>
@@ -499,7 +501,7 @@ export function WaterTrackerScreen({ navigation }: Props) {
           <Card variant="elevated" style={styles.allowanceCard}>
             <View style={styles.cardHeader}>
               <Ionicons name="options" size={18} color={colors.primary} />
-              <Text style={styles.sectionTitle}>Daily Allowance</Text>
+              <Text style={styles.sectionTitle}>{t('dailyAllowance')}</Text>
             </View>
             {allowanceMessage && (
               <Text style={styles.allowanceMessage}>{allowanceMessage}</Text>
@@ -513,7 +515,7 @@ export function WaterTrackerScreen({ navigation }: Props) {
                 }}
               >
                 <Ionicons name="add-circle-outline" size={20} color={colors.primary} />
-                <Text style={styles.addAllowanceText}>Set daily allowance</Text>
+                <Text style={styles.addAllowanceText}>{t('setDailyAllowance')}</Text>
               </TouchableOpacity>
             )}
             {!editingAllowance && dailyAllowance !== null && (
@@ -521,7 +523,7 @@ export function WaterTrackerScreen({ navigation }: Props) {
                 <View style={styles.allowanceDisplay}>
                   <View style={styles.allowanceInfo}>
                     <Text style={styles.allowanceValue}>{formatLiters(dailyAllowance)}</Text>
-                    <Text style={styles.allowanceSub}>{litersToJerrycans(dailyAllowance)} jerrycans</Text>
+                    <Text style={styles.allowanceSub}>{litersToJerrycans(dailyAllowance)} {t('jerrycans')}</Text>
                   </View>
                   <View style={styles.allowanceActions}>
                     <TouchableOpacity
@@ -556,12 +558,12 @@ export function WaterTrackerScreen({ navigation }: Props) {
                 </View>
                 {!!allowanceInput && !isNaN(parseFloat(allowanceInput)) && parseFloat(allowanceInput) > 0 && (
                   <Text style={styles.allowancePreview}>
-                    {litersToJerrycans(parseFloat(allowanceInput))} jerrycan{parseFloat(litersToJerrycans(parseFloat(allowanceInput))) !== 1 ? 's' : ''} ·                     {formatCurrency(parseFloat(allowanceInput) * pricePerLiter)} at limit
+                    {litersToJerrycans(parseFloat(allowanceInput))} {parseFloat(litersToJerrycans(parseFloat(allowanceInput))) !== 1 ? t('jerrycans') : t('jerrycan')} ·                     {formatCurrency(parseFloat(allowanceInput) * pricePerLiter)} {t('allowanceReached')}
                   </Text>
                 )}
                 <View style={styles.allowanceEditRow}>
-                  <Button title="Save" onPress={handleGlobalSetAllowance} size="sm" icon="checkmark" />
-                  <Button title="Cancel" variant="outline" onPress={() => setEditingAllowance(false)} size="sm" />
+                  <Button title={t('save')} onPress={handleGlobalSetAllowance} size="sm" icon="checkmark" />
+                  <Button title={t('cancel')} variant="outline" onPress={() => setEditingAllowance(false)} size="sm" />
                 </View>
               </View>
             )}
@@ -570,7 +572,7 @@ export function WaterTrackerScreen({ navigation }: Props) {
 
         {!testMode && tapIds.length > 0 && (
           <FadeInView delay={430}>
-            <Text style={styles.tapsSectionTitle}>Taps ({tapIds.length})</Text>
+            <Text style={styles.tapsSectionTitle}>{t('wateringTaps')} ({tapIds.length})</Text>
             {tapIds.map((id, index) => {
               const detail = deviceDetails[id];
               const limitReached = detail?.controlState?.limitReached;
@@ -602,24 +604,24 @@ export function WaterTrackerScreen({ navigation }: Props) {
                     <View style={styles.valveStatusRow}>
                       <View style={[styles.valveBadge, isOpen ? styles.valveOpen : styles.valveClosed]}>
                         <Ionicons name={isOpen ? 'lock-open' : 'lock-closed'} size={14} color="#fff" />
-                        <Text style={styles.valveBadgeText}>{isOpen ? 'OPEN' : 'CLOSED'}</Text>
+                        <Text style={styles.valveBadgeText}>{isOpen ? t('valveOpen') : t('valveClosed')}</Text>
                       </View>
-                      <Text style={styles.tapMetric}>Flow: {Number(detail?.flowRateLpm ?? 0).toFixed(2)} L/min</Text>
+                      <Text style={styles.tapMetric}>{t('flow')}: {Number(detail?.flowRateLpm ?? 0).toFixed(2)} L/min</Text>
                     </View>
 
                     <View style={styles.tapMetrics}>
-                      <Text style={styles.tapMetric}>Used: {formatLiters(detail?.dispensedLiters ?? 0)}</Text>
-                      <Text style={styles.tapMetric}>Cost: {formatCurrency(detail?.dispensedCost ?? 0)}</Text>
+                      <Text style={styles.tapMetric}>{t('used')}: {formatLiters(detail?.dispensedLiters ?? 0)}</Text>
+                      <Text style={styles.tapMetric}>{t('cost')}: {formatCurrency(detail?.dispensedCost ?? 0)}</Text>
                     </View>
 
                     {currentAllowance !== undefined && currentAllowance !== null && (
-                      <Text style={styles.tapAllowanceCurrent}>Allowance: {formatLiters(currentAllowance)}</Text>
+                      <Text style={styles.tapAllowanceCurrent}>{t('allowance')}: {formatLiters(currentAllowance)}</Text>
                     )}
 
                     {limitReached && (
                       <View style={styles.warningBox}>
                         <Ionicons name="alert-circle" size={14} color={colors.danger} />
-                        <Text style={styles.warningText}>Allowance reached for this tap</Text>
+                        <Text style={styles.warningText}>{t('allowanceReached')}</Text>
                       </View>
                     )}
 
@@ -628,7 +630,7 @@ export function WaterTrackerScreen({ navigation }: Props) {
                         <Ionicons name="water" size={16} color={colors.textSecondary} />
                         <TextInput
                           style={styles.tapInput}
-                          placeholder="Allowance (L)"
+                          placeholder={t('allowance')}
                           placeholderTextColor={colors.textLight}
                           keyboardType="numeric"
                           value={tapAllowanceDrafts[id] ?? ''}
@@ -641,8 +643,8 @@ export function WaterTrackerScreen({ navigation }: Props) {
                     </View>
 
                     <View style={styles.tapActionRow}>
-                      <Button title="Open" size="sm" onPress={() => handleTapValveAction(id, 'OPEN')} loading={busyDeviceId === id} icon="lock-open" />
-                      <Button title="Close" size="sm" variant="danger" onPress={() => handleTapValveAction(id, 'CLOSE')} loading={busyDeviceId === id} icon="lock-closed" />
+                      <Button title={t('open')} size="sm" onPress={() => handleTapValveAction(id, 'OPEN')} loading={busyDeviceId === id} icon="lock-open" />
+                      <Button title={t('close')} size="sm" variant="danger" onPress={() => handleTapValveAction(id, 'CLOSE')} loading={busyDeviceId === id} icon="lock-closed" />
                     </View>
                   </Card>
                 </FadeInView>
@@ -655,14 +657,14 @@ export function WaterTrackerScreen({ navigation }: Props) {
           <Card variant="elevated" style={styles.eventsCard}>
             <View style={styles.cardHeader}>
               <Ionicons name="time" size={18} color={colors.primary} />
-              <Text style={styles.sectionTitle}>Timeline</Text>
-              <Text style={styles.eventCount}>{events.length} event{events.length !== 1 ? 's' : ''}</Text>
+              <Text style={styles.sectionTitle}>{t('timeline')}</Text>
+              <Text style={styles.eventCount}>{events.length} {t('events')}</Text>
             </View>
             {events.length === 0 ? (
               <View style={styles.emptyEvents}>
                 <Ionicons name="hourglass-outline" size={28} color={colors.textLight} />
                 <Text style={styles.emptyEventsText}>
-                  {testMode ? 'Use the simulation controls below to add events' : 'Actions will appear here'}
+                  {testMode ? 'Use the simulation controls below to add events' : t('noData')}
                 </Text>
               </View>
             ) : (
@@ -686,7 +688,7 @@ export function WaterTrackerScreen({ navigation }: Props) {
             <View style={styles.testHeader}>
               <View style={styles.cardHeader}>
                 <Ionicons name="flask" size={18} color={testMode ? colors.accent : colors.textSecondary} />
-                <Text style={styles.sectionTitle}>Test Mode</Text>
+                <Text style={styles.sectionTitle}>{t('testMode')}</Text>
               </View>
               <View style={styles.testToggle}>
                 <Text style={styles.testToggleLabel}>{testMode ? 'ON' : 'OFF'}</Text>
@@ -706,18 +708,18 @@ export function WaterTrackerScreen({ navigation }: Props) {
             </Text>
             {testMode && (
               <View style={styles.testControls}>
-                <Text style={styles.testControlsTitle}>Simulate usage:</Text>
+                <Text style={styles.testControlsTitle}>{t('simulationMode')}:</Text>
                 <View style={styles.testBtnRow}>
                   <Button title="+1 L" size="sm" onPress={() => handleSimulateWater(1)} icon="add" />
                   <Button title="+5 L" size="sm" onPress={() => handleSimulateWater(5)} icon="add" />
                   <Button title="+20 L (1 Jerry)" size="sm" onPress={() => handleSimulateWater(LITERS_PER_JERRYCAN)} icon="add" />
                 </View>
-                <Text style={styles.testControlsTitle}>Valve control:</Text>
+                <Text style={styles.testControlsTitle}>{t('valve')}:</Text>
                 <View style={styles.testBtnRow}>
-                  <Button title="Open Valve" size="sm" onPress={() => handleSimulateValve('OPEN')} icon="lock-open" />
-                  <Button title="Close Valve" size="sm" variant="danger" onPress={() => handleSimulateValve('CLOSE')} icon="lock-closed" />
+                  <Button title={t('openValve')} size="sm" onPress={() => handleSimulateValve('OPEN')} icon="lock-open" />
+                  <Button title={t('closeValve')} size="sm" variant="danger" onPress={() => handleSimulateValve('CLOSE')} icon="lock-closed" />
                 </View>
-                <Button title="Reset Today" variant="outline" onPress={handleReset} fullWidth icon="refresh" style={styles.resetBtn} />
+                <Button title={t('resetToday')} variant="outline" onPress={handleReset} fullWidth icon="refresh" style={styles.resetBtn} />
               </View>
             )}
           </Card>

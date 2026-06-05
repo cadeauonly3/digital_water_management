@@ -1,10 +1,10 @@
 {
   "expo": {
-    "name": "Smart Water",
-    "slug": "smart-water",
+    "name": "IVOMO",
+    "slug": "ivomo",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/icon.png",
+    "icon": "./dist/favicon.png",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true
@@ -26,6 +26,9 @@
       "eas": {
         "projectId": "ac9ba644-e32f-4699-8107-d3011f7f01d3"
       }
-    }
+    },
+    "plugins": [
+      "expo-font"
+    ]
   }
 }

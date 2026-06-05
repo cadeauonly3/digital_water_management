@@ -3,6 +3,7 @@ import { RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } 
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
+import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../context/AuthContext';
 import { Card } from '../../components/Card';
 import { CircularGauge } from '../../components/CircularGauge';
@@ -22,6 +23,7 @@ type Props = {
 };
 
 export function DashboardScreen({ navigation }: Props) {
+  const { t } = useTranslation();
   const { authWarning, customerId, waterUser: initial } = useAuth();
   const [user, setUser] = useState<WaterUser | null>(initial);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
@@ -85,7 +87,7 @@ export function DashboardScreen({ navigation }: Props) {
       >
         <View style={styles.headerTop}>
           <View>
-            <Text style={styles.greeting}>Hello, {user?.name ?? 'Customer'}</Text>
+            <Text style={styles.greeting}>{t('hello')}, {user?.name ?? t('customer')}</Text>
             <View style={styles.idRow}>
               <Ionicons name="finger-print" size={12} color="rgba(255,255,255,0.7)" />
               <Text style={styles.id}>{customerId}</Text>
@@ -103,7 +105,7 @@ export function DashboardScreen({ navigation }: Props) {
         <View style={styles.headerBottom}>
           <View style={styles.headerAppBadge}>
             <Ionicons name="water" size={10} color="rgba(255,255,255,0.8)" />
-            <Text style={styles.headerAppName}>Smart Water Monitoring</Text>
+            <Text style={styles.headerAppName}>{t('appName')}</Text>
           </View>
           <Text style={styles.headerMonth}>{monthLabel}</Text>
         </View>
@@ -127,13 +129,13 @@ export function DashboardScreen({ navigation }: Props) {
                 <Text style={styles.gaugeValue}>{formatJerrycans(litersToJerrycans(user?.totalLiters ?? 0))}</Text>
               </CircularGauge>
               <View style={styles.usageMeta}>
-                <Text style={styles.section}>Live Usage</Text>
+                <Text style={styles.section}>{t('liveUsage')}</Text>
                 <Text style={styles.usageTotal}>{formatJerrycans(litersToJerrycans(user?.totalLiters ?? 0))}</Text>
-                <Text style={styles.muted}>Total this period</Text>
+                <Text style={styles.muted}>{t('totalThisPeriod')}</Text>
                 <View style={styles.usageBar}>
                   <View style={[styles.usageFill, { width: `${usagePct}%` }]} />
                 </View>
-                <Text style={styles.usageTarget}>Target: 250 Jerrycans</Text>
+                <Text style={styles.usageTarget}>{t('target')}: 250 {t('jerrycans')}</Text>
               </View>
             </View>
           </Card>
@@ -142,7 +144,7 @@ export function DashboardScreen({ navigation }: Props) {
         <View style={styles.row}>
           <FadeInView delay={350} style={{ flex: 1 }}>
             <StatBox
-              label="Current Bill"
+              label={t('currentBill')}
               value={formatCurrency(bill)}
               highlight={user?.paymentStatus === 'UNPAID' ? 'danger' : 'success'}
               icon={user?.paymentStatus === 'UNPAID' ? 'alert-circle' : 'checkmark-circle'}
@@ -150,7 +152,7 @@ export function DashboardScreen({ navigation }: Props) {
           </FadeInView>
           <FadeInView delay={450} style={{ flex: 1 }}>
             <StatBox
-              label="Payment"
+              label={t('payment')}
               value={user?.paymentStatus ?? '-'}
               highlight={user?.paymentStatus === 'PAID' ? 'success' : 'danger'}
             />
@@ -160,14 +162,14 @@ export function DashboardScreen({ navigation }: Props) {
         <View style={styles.row}>
           <FadeInView delay={550} style={{ flex: 1 }}>
             <StatBox
-              label="Valve"
+              label={t('valve')}
               value={user?.valveStatus ?? '-'}
               icon={user?.valveStatus === 'OPEN' ? 'lock-open' : 'lock-closed'}
               highlight={user?.valveStatus === 'OPEN' ? 'success' : 'warning'}
             />
           </FadeInView>
           <FadeInView delay={650} style={{ flex: 1 }}>
-            <StatBox label="Rate" value={`FRW ${user?.pricePerLiter ?? 50} / L`} icon="pricetag" />
+            <StatBox label={t('rate')} value={`FRW ${user?.pricePerLiter ?? 50} / L`} icon="pricetag" />
           </FadeInView>
         </View>
 
@@ -175,9 +177,9 @@ export function DashboardScreen({ navigation }: Props) {
           <Card variant="elevated" style={styles.profileCard}>
             <View style={styles.profileHeader}>
               <View>
-                <Text style={styles.section}>Service Location</Text>
-                <Text style={styles.profileTitle}>{user?.location || 'Location pending'}</Text>
-                <Text style={styles.profileSub}>House: {user?.houseNumber || 'Not assigned'}</Text>
+                <Text style={styles.section}>{t('serviceLocation')}</Text>
+                <Text style={styles.profileTitle}>{user?.location || t('locationPending')}</Text>
+                <Text style={styles.profileSub}>{t('house')}: {user?.houseNumber || t('notAssigned')}</Text>
               </View>
               <View style={[styles.devicePill, { backgroundColor: user?.deviceOnline ? colors.successLight : colors.warningLight }]}>
                 <Ionicons
@@ -186,24 +188,24 @@ export function DashboardScreen({ navigation }: Props) {
                   color={user?.deviceOnline ? colors.successDark : colors.warning}
                 />
                 <Text style={[styles.devicePillText, { color: user?.deviceOnline ? colors.successDark : colors.warning }]}>
-                  {user?.deviceOnline ? 'Device online' : 'Awaiting sync'}
+                  {user?.deviceOnline ? t('deviceOnline') : t('awaitingSync')}
                 </Text>
               </View>
             </View>
             <View style={styles.profileGrid}>
               <View style={styles.profileMetric}>
                 <Text style={styles.profileMetricValue}>{tapIds.length}</Text>
-                <Text style={styles.profileMetricLabel}>Linked Taps</Text>
+                <Text style={styles.profileMetricLabel}>{t('linkedTaps')}</Text>
               </View>
               <View style={styles.profileMetric}>
                 <Text style={styles.profileMetricValue}>
                   {user?.lastDeviceSyncAt ? new Date(user.lastDeviceSyncAt).toLocaleTimeString() : '--:--'}
                 </Text>
-                <Text style={styles.profileMetricLabel}>Last Sync</Text>
+                <Text style={styles.profileMetricLabel}>{t('lastSync')}</Text>
               </View>
               <View style={styles.profileMetric}>
                 <Text style={styles.profileMetricValue}>{formatCurrency(user?.balance ?? 0)}</Text>
-                <Text style={styles.profileMetricLabel}>Outstanding</Text>
+                <Text style={styles.profileMetricLabel}>{t('outstanding')}</Text>
               </View>
             </View>
           </Card>
@@ -216,15 +218,15 @@ export function DashboardScreen({ navigation }: Props) {
                 <Ionicons name="hardware-chip" size={18} color="#fff" />
               </LinearGradient>
               <View style={{ flex: 1 }}>
-                <Text style={styles.section}>Watering Taps</Text>
+                <Text style={styles.section}>{t('wateringTaps')}</Text>
                 <Text style={styles.tapText}>
-                  {tapIds.length} tap{tapIds.length !== 1 ? 's' : ''} linked{tapIds.length > 0 ? ` · Primary: ${tapIds[0]}` : ''}
+                  {tapIds.length} {tapIds.length !== 1 ? t('taps') : t('tap')} {t('linked')}{tapIds.length > 0 ? ` · ${t('primary')}: ${tapIds[0]}` : ''}
                 </Text>
               </View>
               <TouchableOpacity onPress={() => navigation.navigate('MyTaps')}>
                 <View style={styles.manageBtn}>
                   <Ionicons name="settings-outline" size={16} color={colors.primary} />
-                  <Text style={styles.manageBtnText}>Manage</Text>
+                  <Text style={styles.manageBtnText}>{t('manage')}</Text>
                 </View>
               </TouchableOpacity>
             </View>
@@ -243,7 +245,7 @@ export function DashboardScreen({ navigation }: Props) {
                       />
                       <View style={{ flex: 1 }}>
                         <Text style={styles.tapChipText}>{device?.tapName || id}</Text>
-                        <Text style={styles.tapChipSubtext}>{isOpen ? 'OPEN' : 'CLOSED'}</Text>
+                        <Text style={styles.tapChipSubtext}>{isOpen ? t('valveOpen') : t('valveClosed')}</Text>
                       </View>
                       {isPrimary && <Text style={styles.tapPrimary}>Primary</Text>}
                     </View>

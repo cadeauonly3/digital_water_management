@@ -3,6 +3,7 @@ import {
   View, Text, TextInput, StyleSheet, ScrollView, KeyboardAvoidingView,
   Platform, Alert, TouchableOpacity, Modal, FlatList,
 } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -13,6 +14,7 @@ import type { AuthStackParamList } from '../../navigation/types';
 import { Button } from '../../components/Button';
 import { FadeInView } from '../../components/FadeInView';
 import { AnimatedPressable } from '../../components/AnimatedPressable';
+import { LanguageSwitcher } from '../../components/LanguageSwitcher';
 import { colors, spacing, typography, borderRadius } from '../../constants/theme';
 import { apiRequest } from '../../services/apiClient';
 
@@ -21,6 +23,7 @@ type Props = {
 };
 
 export function RegisterScreen({ navigation }: Props) {
+  const { t } = useTranslation();
   const { setShowWelcomeScreen } = useAuth();
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -90,16 +93,16 @@ export function RegisterScreen({ navigation }: Props) {
     if (selectedProvince) parts.push(selectedProvince.name);
     if (selectedDistrict) parts.push(selectedDistrict.name);
     if (selectedSector) parts.push(selectedSector.name);
-    return parts.join(' > ') || 'Select your location';
+    return parts.join(' > ') || t('selectLocation');
   };
 
   const handleRegister = async () => {
     if (!name || !phone || !selectedSector || !email || !password) {
-      Alert.alert('Error', 'Please fill in all required fields and select your sector');
+      Alert.alert(t('error'), t('fillRequiredFields'));
       return;
     }
     if (password.length < 6) {
-      Alert.alert('Error', 'Password must be at least 6 characters');
+      Alert.alert(t('error'), t('passwordTooShort'));
       return;
     }
     setLoading(true);
@@ -115,11 +118,11 @@ export function RegisterScreen({ navigation }: Props) {
         persistSession: false,
       });
       Alert.alert(
-        'Registration successful',
-        `Your Water Customer ID is ${response.user.customerId}. Please log in to continue.`,
+        t('registrationSuccessful'),
+        t('registrationSuccessMsg', { customerId: response.user.customerId }),
         [
           {
-            text: 'Go to Login',
+            text: t('goToLogin'),
             onPress: () => {
               setShowWelcomeScreen(false);
               setName('');
@@ -135,7 +138,7 @@ export function RegisterScreen({ navigation }: Props) {
         ]
       );
     } catch (e: unknown) {
-      Alert.alert('Registration failed', e instanceof Error ? e.message : 'Unknown error');
+      Alert.alert(t('registrationFailed'), e instanceof Error ? e.message : t('unknownError'));
     } finally {
       setLoading(false);
     }
@@ -156,16 +159,19 @@ export function RegisterScreen({ navigation }: Props) {
             </View>
           </FadeInView>
           <FadeInView delay={350}>
-            <Text style={styles.headerTitle}>Create account</Text>
-            <Text style={styles.headerSubtitle}>Smart Water Monitoring Application</Text>
+            <Text style={styles.headerTitle}>{t('createAccountTitle')}</Text>
+            <Text style={styles.headerSubtitle}>{t('appName')} - {t('appSubtitle')}</Text>
+          </FadeInView>
+          <FadeInView delay={450}>
+            <LanguageSwitcher />
           </FadeInView>
         </LinearGradient>
 
         <View style={styles.form}>
           {[
-            { icon: 'person' as const, label: 'Full name', placeholder: 'Your full name', value: name, setter: setName, keyboard: 'default' as const },
-            { icon: 'call' as const, label: 'Phone number', placeholder: '+250 700 000 000', value: phone, setter: setPhone, keyboard: 'phone-pad' as const },
-            { icon: 'mail' as const, label: 'Email', placeholder: 'your@email.com', value: email, setter: setEmail, keyboard: 'email-address' as const },
+            { icon: 'person' as const, label: t('fullName'), placeholder: t('namePlaceholder'), value: name, setter: setName, keyboard: 'default' as const },
+            { icon: 'call' as const, label: t('phoneNumber'), placeholder: t('phonePlaceholder'), value: phone, setter: setPhone, keyboard: 'phone-pad' as const },
+            { icon: 'mail' as const, label: t('email'), placeholder: t('emailPlaceholder'), value: email, setter: setEmail, keyboard: 'email-address' as const },
           ].map((field, idx) => (
             <FadeInView key={field.label} delay={400 + idx * 100}>
               <View style={styles.inputGroup}>
@@ -179,7 +185,7 @@ export function RegisterScreen({ navigation }: Props) {
                     value={field.value}
                     onChangeText={field.setter}
                     keyboardType={field.keyboard}
-                    autoCapitalize={field.label === 'Email' ? 'none' : 'sentences'}
+                    autoCapitalize={field.label === t('email') ? 'none' : 'sentences'}
                   />
                 </View>
               </View>
@@ -188,7 +194,7 @@ export function RegisterScreen({ navigation }: Props) {
 
           <FadeInView delay={700}>
             <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>Location</Text>
+              <Text style={styles.inputLabel}>{t('location')}</Text>
               <TouchableOpacity style={styles.inputWrap} onPress={() => openPicker('province')}>
                 <Ionicons name="map" size={18} color={colors.textSecondary} style={styles.inputIcon} />
                 <Text style={[styles.input, !selectedProvince && { color: colors.textLight }]}>
@@ -202,7 +208,7 @@ export function RegisterScreen({ navigation }: Props) {
                 <TouchableOpacity style={styles.inputWrap} onPress={() => openPicker('district')}>
                   <Ionicons name="map" size={18} color={colors.textSecondary} style={styles.inputIcon} />
                   <Text style={[styles.input, !selectedDistrict && { color: colors.textLight }]}>
-                    {selectedDistrict ? selectedDistrict.name : 'Select district'}
+                    {selectedDistrict ? selectedDistrict.name : t('selectDistrict')}
                   </Text>
                   <Ionicons name="chevron-down" size={16} color={colors.textSecondary} />
                 </TouchableOpacity>
@@ -213,7 +219,7 @@ export function RegisterScreen({ navigation }: Props) {
                 <TouchableOpacity style={styles.inputWrap} onPress={() => openPicker('sector')}>
                   <Ionicons name="map" size={18} color={colors.textSecondary} style={styles.inputIcon} />
                   <Text style={[styles.input, !selectedSector && { color: colors.textLight }]}>
-                    {selectedSector ? selectedSector.name : 'Select sector'}
+                    {selectedSector ? selectedSector.name : t('selectSector')}
                   </Text>
                   <Ionicons name="chevron-down" size={16} color={colors.textSecondary} />
                 </TouchableOpacity>
@@ -224,18 +230,18 @@ export function RegisterScreen({ navigation }: Props) {
           <FadeInView delay={900}>
             <View style={styles.infoBanner}>
               <Ionicons name="hardware-chip" size={18} color={colors.secondary} />
-              <Text style={styles.infoText}>You will register one or more watering tap IDs after creating your account.</Text>
+              <Text style={styles.infoText}>{t('registerInfo')}</Text>
             </View>
           </FadeInView>
 
           <FadeInView delay={1000}>
             <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>Password</Text>
+              <Text style={styles.inputLabel}>{t('password')}</Text>
               <View style={styles.inputWrap}>
                 <Ionicons name="lock-closed" size={18} color={colors.textSecondary} style={styles.inputIcon} />
                 <TextInput
                   style={styles.input}
-                  placeholder="Min 6 characters"
+                  placeholder={t('passwordMinPlaceholder')}
                   placeholderTextColor={colors.textLight}
                   value={password}
                   onChangeText={setPassword}
@@ -249,24 +255,24 @@ export function RegisterScreen({ navigation }: Props) {
           </FadeInView>
 
           <FadeInView delay={1100}>
-            <Button title="Create Account" onPress={handleRegister} loading={loading} fullWidth icon="person-add" size="lg" />
+            <Button title={t('createAccount')} onPress={handleRegister} loading={loading} fullWidth icon="person-add" size="lg" />
           </FadeInView>
 
           <FadeInView delay={1200}>
             <View style={styles.divider}>
-              <View style={styles.dividerLine} /><Text style={styles.dividerText}>or</Text><View style={styles.dividerLine} />
+              <View style={styles.dividerLine} /><Text style={styles.dividerText}>{t('or')}</Text><View style={styles.dividerLine} />
             </View>
           </FadeInView>
 
           <FadeInView delay={1300}>
-            <Button title="Already have an account? Login" variant="outline" onPress={() => navigation.navigate('Login')} fullWidth icon="log-in" />
+            <Button title={t('alreadyHaveAccount')} variant="outline" onPress={() => navigation.navigate('Login')} fullWidth icon="log-in" />
           </FadeInView>
 
           <FadeInView delay={1400}>
             <AnimatedPressable onPress={() => navigation.goBack()}>
               <View style={styles.backLink}>
                 <Ionicons name="arrow-back" size={16} color={colors.primary} />
-                <Text style={styles.backText}>Back to home</Text>
+                <Text style={styles.backText}>{t('backToHome')}</Text>
               </View>
             </AnimatedPressable>
           </FadeInView>
@@ -277,7 +283,7 @@ export function RegisterScreen({ navigation }: Props) {
         <View style={styles.pickerOverlay}>
           <View style={styles.pickerContainer}>
             <View style={styles.pickerHeader}>
-              <Text style={styles.pickerTitle}>Select {pickerMode}</Text>
+              <Text style={styles.pickerTitle}>{t('select' + pickerMode.charAt(0).toUpperCase() + pickerMode.slice(1))}</Text>
               <TouchableOpacity onPress={() => setPickerVisible(false)}>
                 <Ionicons name="close" size={24} color={colors.text} />
               </TouchableOpacity>

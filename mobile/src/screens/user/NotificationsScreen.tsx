@@ -1,10 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, FlatList, StyleSheet, TouchableOpacity, Alert, Modal } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '../../context/AuthContext';
 import { subscribeToNotifications, markNotificationRead, markAllRead, deleteNotification, deleteAllNotifications } from '../../services/notificationService';
+import { approveShare, declineShare } from '../../services/shareService';
 import type { NotificationItem } from '../../types';
+import { Button } from '../../components/Button';
 import { FadeInView } from '../../components/FadeInView';
 import { colors, spacing, typography, borderRadius } from '../../constants/theme';
 
@@ -15,6 +18,11 @@ const typeConfig: Record<string, { icon: keyof typeof Ionicons.glyphMap; color: 
   cutoff_warning: { icon: 'close-circle', color: colors.danger, gradient: [colors.danger, '#EF4444'] },
   payment_success: { icon: 'checkmark-circle', color: colors.success, gradient: [colors.success, '#22C55E'] },
   tap_action: { icon: 'swap-horizontal', color: colors.secondary, gradient: [colors.secondary, colors.secondaryLight] },
+  share_request: { icon: 'share', color: colors.warning, gradient: [colors.warning, colors.accentLight] },
+  share_approved: { icon: 'checkmark-circle', color: colors.success, gradient: [colors.success, '#22C55E'] },
+  share_declined: { icon: 'close-circle', color: colors.danger, gradient: [colors.danger, '#EF4444'] },
+  share_active: { icon: 'checkmark-done', color: colors.primary, gradient: [colors.primary, colors.primaryLight] },
+  share_stopped: { icon: 'hand-left', color: colors.textSecondary, gradient: [colors.textSecondary, colors.textLight] },
 };
 
 function formatNotificationTime(timestamp: number | undefined | null): string {
@@ -34,10 +42,12 @@ function formatNotificationTime(timestamp: number | undefined | null): string {
 }
 
 export function NotificationsScreen() {
+  const { t } = useTranslation();
   const { customerId } = useAuth();
   const [items, setItems] = useState<NotificationItem[]>([]);
   const [deleteModal, setDeleteModal] = useState<{ visible: boolean; item: NotificationItem | null }>({ visible: false, item: null });
   const [deleteAllModal, setDeleteAllModal] = useState(false);
+  const [busyShareId, setBusyShareId] = useState<number | null>(null);
 
   useEffect(() => {
     if (!customerId) return;
@@ -62,7 +72,7 @@ export function NotificationsScreen() {
       await deleteNotification(customerId, item.id);
       setItems((prev) => prev.filter((n) => n.id !== item.id));
     } catch (error) {
-      Alert.alert('Error', error instanceof Error ? error.message : 'Failed to delete notification');
+      Alert.alert(t('error'), error instanceof Error ? error.message : 'Failed to delete notification');
     }
   };
 
@@ -78,7 +88,38 @@ export function NotificationsScreen() {
       await deleteAllNotifications(customerId);
       setItems([]);
     } catch (error) {
-      Alert.alert('Error', error instanceof Error ? error.message : 'Failed to delete notifications');
+      Alert.alert(t('error'), error instanceof Error ? error.message : 'Failed to delete notifications');
+    }
+  };
+
+  const handleApproveShare = async (item: NotificationItem) => {
+    const shareId = item.metadata?.shareId as number | undefined;
+    if (!shareId || !customerId) return;
+    setBusyShareId(shareId);
+    try {
+      await approveShare(shareId);
+      await markNotificationRead(customerId, item.id);
+      setItems((prev) => prev.filter((n) => n.id !== item.id));
+      Alert.alert(t('success'), t('shareApprovedNotification'));
+    } catch (error) {
+      Alert.alert(t('error'), error instanceof Error ? error.message : t('error'));
+    } finally {
+      setBusyShareId(null);
+    }
+  };
+
+  const handleDeclineShare = async (item: NotificationItem) => {
+    const shareId = item.metadata?.shareId as number | undefined;
+    if (!shareId || !customerId) return;
+    setBusyShareId(shareId);
+    try {
+      await declineShare(shareId);
+      await markNotificationRead(customerId, item.id);
+      setItems((prev) => prev.filter((n) => n.id !== item.id));
+    } catch (error) {
+      Alert.alert(t('error'), error instanceof Error ? error.message : t('error'));
+    } finally {
+      setBusyShareId(null);
     }
   };
 
@@ -92,8 +133,8 @@ export function NotificationsScreen() {
             <Ionicons name="notifications" size={24} color="#fff" />
           </View>
           <View>
-            <Text style={styles.headerTitle}>Notifications</Text>
-            <Text style={styles.headerSub}>{unreadCount > 0 ? `${unreadCount} unread` : 'All caught up'}</Text>
+            <Text style={styles.headerTitle}>{t('notifications')}</Text>
+            <Text style={styles.headerSub}>{unreadCount > 0 ? `${unreadCount} ${t('unread')}` : t('allCaughtUp')}</Text>
           </View>
         </View>
         <View style={styles.headerAppRow}>
@@ -108,12 +149,12 @@ export function NotificationsScreen() {
             {unreadCount > 0 && (
               <TouchableOpacity style={styles.actionBtn} onPress={() => markAllRead(customerId)}>
                 <Ionicons name="checkmark-done" size={16} color={colors.primary} />
-                <Text style={styles.actionBtnText}>Mark all read</Text>
+                <Text style={styles.actionBtnText}>{t('markAllRead')}</Text>
               </TouchableOpacity>
             )}
             <TouchableOpacity style={[styles.actionBtn, styles.deleteAllBtn]} onPress={handleDeleteAll}>
               <Ionicons name="trash-outline" size={16} color={colors.danger} />
-              <Text style={[styles.actionBtnText, { color: colors.danger }]}>Delete all</Text>
+              <Text style={[styles.actionBtnText, { color: colors.danger }]}>{t('deleteAll')}</Text>
             </TouchableOpacity>
           </View>
         </FadeInView>
@@ -129,12 +170,14 @@ export function NotificationsScreen() {
             <LinearGradient colors={[colors.textLight, colors.border]} style={styles.emptyIcon}>
               <Ionicons name="notifications-off" size={28} color="#fff" />
             </LinearGradient>
-            <Text style={styles.emptyTitle}>No notifications</Text>
-            <Text style={styles.emptyText}>You'll see alerts here when they arrive</Text>
+            <Text style={styles.emptyTitle}>{t('noNotifications')}</Text>
+            <Text style={styles.emptyText}>{t('notificationsEmptyText')}</Text>
           </View>
         }
         renderItem={({ item, index }) => {
           const config = typeConfig[item.type] ?? { icon: 'megaphone' as const, color: colors.textSecondary, gradient: [colors.textSecondary, colors.textLight] as [string, string] };
+          const isShareRequest = item.type === 'share_request';
+          const shareId = item.metadata?.shareId as number | undefined;
           return (
             <FadeInView delay={200 + index * 60}>
               <View style={[styles.item, !item.read && styles.unread]}>
@@ -153,6 +196,29 @@ export function NotificationsScreen() {
                     </View>
                     <Text style={styles.text}>{item.body}</Text>
                     <Text style={styles.time}>{formatNotificationTime(item.createdAt)}</Text>
+                    {isShareRequest && shareId && (
+                      <View style={styles.shareActions}>
+                        <View style={styles.shareActionBtn}>
+                          <Button
+                            title={t('approve')}
+                            size="sm"
+                            onPress={() => handleApproveShare(item)}
+                            loading={busyShareId === shareId}
+                            icon="checkmark-circle"
+                          />
+                        </View>
+                        <View style={styles.shareActionBtn}>
+                          <Button
+                            title={t('decline')}
+                            size="sm"
+                            variant="danger"
+                            onPress={() => handleDeclineShare(item)}
+                            loading={busyShareId === shareId}
+                            icon="close-circle"
+                          />
+                        </View>
+                      </View>
+                    )}
                   </View>
                 </TouchableOpacity>
                 <TouchableOpacity
@@ -170,14 +236,14 @@ export function NotificationsScreen() {
       <Modal visible={deleteModal.visible} transparent animationType="fade" onRequestClose={() => setDeleteModal({ visible: false, item: null })}>
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>Delete Notification</Text>
+            <Text style={styles.modalTitle}>{t('deleteNotification')}</Text>
             <Text style={styles.modalMessage}>Delete "{deleteModal.item?.title}"?</Text>
             <View style={styles.modalActions}>
               <TouchableOpacity style={styles.modalCancelBtn} onPress={() => setDeleteModal({ visible: false, item: null })}>
-                <Text style={styles.modalCancelText}>Cancel</Text>
+                <Text style={styles.modalCancelText}>{t('cancel')}</Text>
               </TouchableOpacity>
               <TouchableOpacity style={styles.modalRemoveBtn} onPress={confirmDeleteNotification}>
-                <Text style={styles.modalRemoveText}>Delete</Text>
+                <Text style={styles.modalRemoveText}>{t('delete')}</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -188,13 +254,13 @@ export function NotificationsScreen() {
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <Text style={styles.modalTitle}>Delete All Notifications</Text>
-            <Text style={styles.modalMessage}>This cannot be undone.</Text>
+            <Text style={styles.modalMessage}>{t('thisCannotBeUndone')}</Text>
             <View style={styles.modalActions}>
               <TouchableOpacity style={styles.modalCancelBtn} onPress={() => setDeleteAllModal(false)}>
-                <Text style={styles.modalCancelText}>Cancel</Text>
+                <Text style={styles.modalCancelText}>{t('cancel')}</Text>
               </TouchableOpacity>
               <TouchableOpacity style={styles.modalRemoveBtn} onPress={confirmDeleteAll}>
-                <Text style={styles.modalRemoveText}>Delete All</Text>
+                <Text style={styles.modalRemoveText}>{t('deleteAll')}</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -235,6 +301,8 @@ const styles = StyleSheet.create({
   text: { ...typography.caption, color: colors.textSecondary, marginTop: 4 },
   time: { ...typography.small, color: colors.textLight, marginTop: 6 },
   deleteBtn: { marginLeft: spacing.sm, padding: spacing.sm, borderRadius: borderRadius.md, backgroundColor: 'rgba(255, 59, 48, 0.1)' },
+  shareActions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.sm },
+  shareActionBtn: { flex: 1 },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center', padding: spacing.lg },
   modalContent: { backgroundColor: colors.background, borderRadius: borderRadius.xl, padding: spacing.lg, width: '100%', maxWidth: 340 },
   modalTitle: { fontSize: 18, fontWeight: '700', color: colors.text, marginBottom: spacing.sm },

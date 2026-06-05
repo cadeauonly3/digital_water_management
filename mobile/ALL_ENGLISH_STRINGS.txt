@@ -1,0 +1,378 @@
+=== ALL ENGLISH STRINGS IN THE APP ===
+Organized by screen/component. You provide KINY translations for each.
+
+===== GLOBAL / APP LEVEL =====
+- IVOMO
+- Application
+- My Profile
+
+===== WELCOME SCREEN =====
+- IVOMO (app title)
+- Water Management App
+- Billing
+- Monitoring
+- Control
+- 24/7 Monitoring
+- IoT ESP32 Meters
+- Auto Valve Control
+- Manage your water smarter
+- Real-time tracking
+- Monitor usage live from your meter
+- Monthly bills
+- Detailed usage reports & costs
+- Instant payment
+- Pay bills & restore water supply
+- Smart alerts
+- Get notified every 5 liters used
+- Sign in to your account or create one to get started
+- Login
+- Create Account
+
+===== LOGIN SCREEN =====
+- Welcome back
+- IVOMO - Application
+- Email
+- Password
+- your@email.com
+- Enter your password
+- Sign In
+- or
+- Create Account
+- Back to home
+- Error
+- Enter email and password
+- Login failed
+
+===== REGISTER SCREEN =====
+- Create account
+- IVOMO - Application
+- Full name
+- Phone number
+- Email
+- Your full name
+- +250 700 000 000
+- your@email.com
+- Location
+- Select your location
+- Select district
+- Select sector
+- Select province
+- You will register one or more watering tap IDs after creating your account.
+- Password
+- Min 6 characters
+- Create Account
+- or
+- Already have an account? Login
+- Back to home
+- Error
+- Please fill in all required fields and select your sector
+- Password must be at least 6 characters
+- Registration successful
+- Go to Login
+- Registration failed
+
+===== DASHBOARD / HOME SCREEN =====
+- Hello,
+- Customer
+- Live Usage
+- Total this period
+- Target: 250 Jerrycans
+- Jerrycans
+- Current Bill
+- Payment
+- Valve
+- Rate
+- FRW / L
+- Service Location
+- Location pending
+- House
+- Not assigned
+- Device online
+- Awaiting sync
+- Linked Taps
+- Last Sync
+- Outstanding
+- Watering Taps
+- tap / taps linked
+- Primary
+- Manage
+- OPEN / CLOSED
+- This month
+- Total
+- Daily avg
+- Peak
+- Highest usage day:
+- No peak day yet
+- View full report
+- Water cut-off warning
+- Your valve is (status). Pay your bill to restore supply.
+
+===== BUY WATER SCREEN =====
+- Buy Prepaid Water
+- Purchase water in advance
+- Your Water Balance
+- Total purchased:
+- Buy Water
+- Price: / L
+- Enter liters
+- Cost:
+- Buy Water (button)
+- Purchase History
+- No purchases yet
+- Invalid
+- Enter a valid amount of liters
+- Success
+- Error
+- Purchase failed
+
+===== SHARE WATER SCREEN =====
+- Share Water
+- Share water with other taps
+- Share Water
+- Sent
+- Received
+- Requests
+- Share Water to a Tap
+- Enter the tap ID you want to share water with...
+- Target Tap ID
+- Recipient Customer ID (optional)
+- Allocated liters (optional)
+- Share Water (button)
+- Shares Sent
+- No shares sent yet
+- Taps Shared With You
+- No taps shared with you yet
+- Pending Requests
+- No pending requests
+- Shared by:
+- wants to share water
+- To:
+- Limit:
+- OPEN / CLOSED
+- Used:
+- Cost:
+- Flow:
+- Stop Sharing
+- Set Limit
+- Open
+- Close
+- Approve
+- Decline
+
+===== NOTIFICATIONS SCREEN =====
+- Notifications
+- unread
+- All caught up
+- Mark all read
+- Delete all
+- Delete Notification
+- Delete
+- Cancel
+- This cannot be undone.
+- No notifications
+- You'll see alerts here when they arrive
+
+===== PROFILE SCREEN =====
+- Back
+- My Profile
+- Manage your account details
+- Personal Information
+- Full Name
+- Email
+- Phone
+- Location
+- House Number
+- Enter your name
+- your@email.com
+- +250 7XX XXX XXX
+- e.g., Kigali, Gasabo
+- e.g., KG 123 ST
+- Save Profile
+- Change Password
+- Current Password
+- New Password
+- Confirm Password
+- Enter current password
+- Enter new password (min 6 characters)
+- Confirm new password
+- Update Password
+- Sign Out
+- Are you sure you want to sign out?
+- Cancel
+- Sign Out
+- Error
+- Success
+- Validation
+- Name is required
+- Current password is required
+- New password must be at least 6 characters
+- Passwords do not match
+- Profile updated successfully
+- Password changed successfully
+- Failed to load profile
+- Failed to update profile
+- Failed to change password
+- Sign out failed
+
+===== MY TAPS SCREEN =====
+- My Watering Taps
+- tap linked / taps linked
+- Add New Tap
+- Tap ID
+- Tap name
+- Personal PIN (optional, for tap protection)
+- Link Watering Tap
+- Loading profile...
+- Fetched
+- Cost
+- Flow
+- L/min
+- Price: FRW per L
+- Valve: OPEN / CLOSED
+- Wi-Fi: dBm
+- Last sync:
+- Tap name (placeholder)
+- Allowed liters before auto-close
+- Personal PIN (4-10 digits)
+- Save Settings
+- Open
+- Close
+- Reset fetched water for this tap
+- You control your own linked tap here...
+- No Watering Taps
+- Link your first watering tap above to start monitoring it securely.
+- Taps Shared With You
+- Shared by:
+- Used
+- Cost
+- Flow
+- Limit:
+- OPEN / CLOSED
+- Remove
+- Remove Tap?
+- This tap will be unlinked from your account.
+- Cancel
+- Remove
+- Tap has been removed.
+- Delete Failed
+- Error
+- Success
+- Tap PIN Required
+- This tap was closed by administration. Enter the tap PIN to open it.
+- Enter PIN
+- Cancel
+- Open Tap
+- This tap reached the limit set by administration and closed automatically.
+
+===== REPORT (STATISTICS) SCREEN =====
+- Monthly Report
+- Total Usage
+- Jerrycans
+- Total Cost
+- Highest
+- Lowest
+- Average
+- per day
+- Peak usage day
+- Rate applied
+- / L
+- Daily Breakdown
+- No data yet
+- Usage data for (month) will appear here
+
+===== WATER STATISTICS SCREEN =====
+- Water Statistics
+- Usage analysis & predictions
+- Daily
+- Weekly
+- Monthly
+- Yearly
+- Comparison with previous
+- Current
+- Previous
+- Change
+- %
+- No data for this period
+- Predictions
+- Next Day
+- Next Month
+- Next Year
+- All Comparisons
+- vs
+- Need at least 1 month of data for predictions
+
+===== WATER TRACKER SCREEN =====
+- Water Tracker
+- Simulation mode
+- Live from device
+- No device data
+- Today's Usage
+- Jerrycans
+- Today's Cost
+- Daily Allowance
+- Set daily allowance
+- e.g. 100 (liters)
+- Save
+- Cancel
+- Limit reached
+- Allowance reached for this tap
+- Taps
+- OPEN / CLOSED
+- Flow: L/min
+- Used:
+- Cost:
+- Allowance:
+- Allowance (L) (placeholder)
+- Open
+- Close
+- Timeline
+- Test Mode
+- ON / OFF
+- Simulate usage:
+- +1 L
+- +5 L
+- +20 L (1 Jerry)
+- Valve control:
+- Open Valve
+- Close Valve
+- Reset Today
+- Allowance set to
+- Allowance removed
+- Remove allowance?
+- The daily limit will be cleared for all taps.
+- Cancel
+- Remove
+
+===== PAYMENT SCREEN =====
+- Pay Bill
+- Manual payment entry
+- Customer
+- Period
+- Usage
+- Jerrycans
+- Suggested Bill
+- Already paid
+- Enter Payment Amount
+- Enter the amount you want to pay or leave blank to use the suggested bill.
+- FRW
+- Pay
+- Payment Successful
+- Payment failed
+- Invalid amount
+- Enter a valid amount to pay.
+- Transaction
+
+===== TAB LABELS (BOTTOM NAV) =====
+- Home
+- My Taps
+- Report
+- Buy Water
+- Share
+- Alerts
+
+===== LANGUAGE SWITCHER =====
+- ENG
+- KINY
+
+===== APP.JSON / CONFIG =====
+- IVOMO (app name)

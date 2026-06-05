@@ -10,6 +10,7 @@ import {
   ScrollView,
   TouchableOpacity,
 } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -18,6 +19,7 @@ import type { AuthStackParamList } from '../../navigation/types';
 import { Button } from '../../components/Button';
 import { FadeInView } from '../../components/FadeInView';
 import { AnimatedPressable } from '../../components/AnimatedPressable';
+import { LanguageSwitcher } from '../../components/LanguageSwitcher';
 import { colors, spacing, typography, borderRadius } from '../../constants/theme';
 
 type Props = {
@@ -25,6 +27,7 @@ type Props = {
 };
 
 export function LoginScreen({ navigation }: Props) {
+  const { t } = useTranslation();
   const { signIn, setShowWelcomeScreen } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -33,7 +36,7 @@ export function LoginScreen({ navigation }: Props) {
 
   const handleLogin = async () => {
     if (!email || !password) {
-      Alert.alert('Error', 'Enter email and password');
+      Alert.alert(t('error'), t('enterEmailPassword'));
       return;
     }
     setLoading(true);
@@ -41,8 +44,8 @@ export function LoginScreen({ navigation }: Props) {
       await signIn(email.trim(), password);
       setShowWelcomeScreen(false);
     } catch (e: unknown) {
-      const msg = e instanceof Error ? e.message : 'Login failed';
-      Alert.alert('Login failed', msg);
+      const msg = e instanceof Error ? e.message : t('unknownError');
+      Alert.alert(t('loginFailed'), msg);
     } finally {
       setLoading(false);
     }
@@ -70,20 +73,23 @@ export function LoginScreen({ navigation }: Props) {
             </View>
           </FadeInView>
           <FadeInView delay={350}>
-            <Text style={styles.headerTitle}>Welcome back</Text>
-            <Text style={styles.headerSubtitle}>Smart Water Monitoring Application</Text>
+            <Text style={styles.headerTitle}>{t('loginTitle')}</Text>
+            <Text style={styles.headerSubtitle}>{t('appName')} - {t('appSubtitle')}</Text>
+          </FadeInView>
+          <FadeInView delay={450}>
+            <LanguageSwitcher />
           </FadeInView>
         </LinearGradient>
 
         <View style={styles.form}>
           <FadeInView delay={500}>
             <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>Email</Text>
+              <Text style={styles.inputLabel}>{t('email')}</Text>
               <View style={styles.inputWrap}>
                 <Ionicons name="mail" size={18} color={colors.textSecondary} style={styles.inputIcon} />
                 <TextInput
                   style={styles.input}
-                  placeholder="your@email.com"
+                  placeholder={t('emailPlaceholder')}
                   placeholderTextColor={colors.textLight}
                   value={email}
                   onChangeText={setEmail}
@@ -96,12 +102,12 @@ export function LoginScreen({ navigation }: Props) {
 
           <FadeInView delay={650}>
             <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>Password</Text>
+              <Text style={styles.inputLabel}>{t('password')}</Text>
               <View style={styles.inputWrap}>
                 <Ionicons name="lock-closed" size={18} color={colors.textSecondary} style={styles.inputIcon} />
                 <TextInput
                   style={styles.input}
-                  placeholder="Enter your password"
+                  placeholder={t('passwordPlaceholder')}
                   placeholderTextColor={colors.textLight}
                   value={password}
                   onChangeText={setPassword}
@@ -116,7 +122,7 @@ export function LoginScreen({ navigation }: Props) {
 
           <FadeInView delay={800}>
             <Button
-              title="Sign In"
+              title={t('signIn')}
               onPress={handleLogin}
               loading={loading}
               fullWidth
@@ -128,14 +134,14 @@ export function LoginScreen({ navigation }: Props) {
           <FadeInView delay={950}>
             <View style={styles.divider}>
               <View style={styles.dividerLine} />
-              <Text style={styles.dividerText}>or</Text>
+              <Text style={styles.dividerText}>{t('or')}</Text>
               <View style={styles.dividerLine} />
             </View>
           </FadeInView>
 
           <FadeInView delay={1050}>
             <Button
-              title="Create new account"
+              title={t('createAccount')}
               variant="outline"
               onPress={() => navigation.navigate('Register')}
               fullWidth
@@ -147,7 +153,7 @@ export function LoginScreen({ navigation }: Props) {
             <AnimatedPressable onPress={() => navigation.navigate('Welcome')}>
               <View style={styles.backLink}>
                 <Ionicons name="arrow-back" size={16} color={colors.primary} />
-                <Text style={styles.backText}>Back to home</Text>
+                <Text style={styles.backText}>{t('backToHome')}</Text>
               </View>
             </AnimatedPressable>
           </FadeInView>

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { View, Text, StyleSheet, ScrollView, Alert, TextInput, RefreshControl } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -7,17 +8,17 @@ import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
 import { FadeInView } from '../../components/FadeInView';
 import { createShare, getSentShares, getSharedTaps, stopShare, getShareRequests, approveShare, declineShare } from '../../services/shareService';
-import { getDeviceById, sendDeviceCommand, updateDeviceSettings } from '../../services/deviceService';
 import { colors, spacing, typography, borderRadius } from '../../constants/theme';
 import { formatLiters, formatCurrency } from '../../utils/format';
 import type { SharedTap, WaterShare, ShareRequest } from '../../types';
 
 export function ShareWaterScreen() {
   const { customerId: authCustomerId } = useAuth();
+  const { t } = useTranslation();
   const [sentShares, setSentShares] = useState<WaterShare[]>([]);
   const [sharedTaps, setSharedTaps] = useState<SharedTap[]>([]);
   const [requests, setRequests] = useState<ShareRequest[]>([]);
-  const [activeTab, setActiveTab] = useState<'share' | 'sent' | 'received' | 'requests'>('share');
+  const [activeTab, setActiveTab] = useState<'share' | 'sent' | 'received' | 'requests'>('received');
 
   const [targetTapId, setTargetTapId] = useState('');
   const [customerIdInput, setCustomerIdInput] = useState('');
@@ -26,7 +27,6 @@ export function ShareWaterScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [shareError, setShareError] = useState<string | null>(null);
   const [busyShareId, setBusyShareId] = useState<number | null>(null);
-  const [busyDeviceId, setBusyDeviceId] = useState<string | null>(null);
   const [errorType, setErrorType] = useState<'unregistered' | 'unassigned' | 'account' | 'duplicate' | 'generic' | null>(null);
 
   const loadData = async () => {
@@ -60,7 +60,7 @@ export function ShareWaterScreen() {
   const handleCreateShare = async () => {
     clearError();
     if (!targetTapId.trim()) {
-      setShareError('Enter the target tap ID');
+      setShareError(t('targetTapId'));
       setErrorType('generic');
       return;
     }
@@ -77,7 +77,7 @@ export function ShareWaterScreen() {
         liters || undefined,
         customerIdInput.trim() || undefined
       );
-      Alert.alert('Success', result.message);
+      Alert.alert(t('success'), result.message);
       setTargetTapId('');
       setCustomerIdInput('');
       setAllocatedLiters('');
@@ -109,10 +109,10 @@ export function ShareWaterScreen() {
   };
 
   const handleStopShare = async (shareId: number) => {
-    Alert.alert('Stop Sharing', 'Are you sure you want to stop sharing water?', [
-      { text: 'Cancel', style: 'cancel' },
+    Alert.alert(t('stopSharing'), 'Are you sure you want to stop sharing water?', [
+      { text: t('cancel'), style: 'cancel' },
       {
-        text: 'Stop',
+        text: t('close'),
         style: 'destructive',
         onPress: async () => {
           setBusyShareId(shareId);
@@ -120,7 +120,7 @@ export function ShareWaterScreen() {
             await stopShare(shareId);
             await loadData();
           } catch (error) {
-            Alert.alert('Error', error instanceof Error ? error.message : 'Failed to stop share');
+            Alert.alert(t('error'), error instanceof Error ? error.message : t('error'));
           } finally {
             setBusyShareId(null);
           }
@@ -135,7 +135,7 @@ export function ShareWaterScreen() {
       await approveShare(shareId);
       await loadData();
     } catch (error) {
-      Alert.alert('Error', error instanceof Error ? error.message : 'Failed to approve');
+      Alert.alert(t('error'), error instanceof Error ? error.message : t('error'));
     } finally {
       setBusyShareId(null);
     }
@@ -147,41 +147,17 @@ export function ShareWaterScreen() {
       await declineShare(shareId);
       await loadData();
     } catch (error) {
-      Alert.alert('Error', error instanceof Error ? error.message : 'Failed to decline');
+      Alert.alert(t('error'), error instanceof Error ? error.message : t('error'));
     } finally {
       setBusyShareId(null);
     }
   };
 
-  const handleValveAction = async (deviceId: string, valveCommand: 'OPEN' | 'CLOSE') => {
-    setBusyDeviceId(deviceId);
-    try {
-      await sendDeviceCommand(deviceId, 'set_valve', { valveCommand });
-      await onRefresh();
-    } catch (error) {
-      Alert.alert('Error', error instanceof Error ? error.message : 'Command failed');
-    } finally {
-      setBusyDeviceId(null);
-    }
-  };
-
-  const handleSetAllowance = async (deviceId: string, allowedLiters: number | null) => {
-    setBusyDeviceId(deviceId);
-    try {
-      await updateDeviceSettings(deviceId, { allowedLiters });
-      await onRefresh();
-    } catch (error) {
-      Alert.alert('Error', error instanceof Error ? error.message : 'Failed to set limit');
-    } finally {
-      setBusyDeviceId(null);
-    }
-  };
-
   const tabs = [
-    { key: 'share', label: 'Share Water', icon: 'add-circle' as const },
-    { key: 'sent', label: 'Sent', icon: 'arrow-up-circle' as const },
-    { key: 'received', label: 'Received', icon: 'arrow-down-circle' as const },
-    { key: 'requests', label: `Requests${requests.length > 0 ? ` (${requests.length})` : ''}`, icon: 'notifications' as const },
+    { key: 'share', label: t('shareWater'), icon: 'add-circle' as const },
+    { key: 'sent', label: t('sent'), icon: 'arrow-up-circle' as const },
+    { key: 'received', label: t('received'), icon: 'arrow-down-circle' as const },
+    { key: 'requests', label: `${t('requests')}${requests.length > 0 ? ` (${requests.length})` : ''}`, icon: 'notifications' as const },
   ];
 
   return (
@@ -196,8 +172,8 @@ export function ShareWaterScreen() {
             <Ionicons name="share" size={26} color="#fff" />
           </View>
           <View>
-            <Text style={styles.headerTitle}>Share Water</Text>
-            <Text style={styles.headerSub}>Share water with other taps</Text>
+            <Text style={styles.headerTitle}>{t('shareWater')}</Text>
+            <Text style={styles.headerSub}>{t('shareWaterWithTaps')}</Text>
           </View>
         </View>
       </LinearGradient>
@@ -221,16 +197,16 @@ export function ShareWaterScreen() {
         <View style={styles.body}>
           <FadeInView delay={200}>
             <Card variant="elevated" style={styles.shareCard}>
-              <Text style={styles.sectionTitle}>Share Water to a Tap</Text>
+              <Text style={styles.sectionTitle}>{t('shareWaterToTap')}</Text>
               <Text style={styles.helpText}>
-                Enter the tap ID you want to share water with. If the tap belongs to another user, they'll need to approve.
+                {t('shareHelp')}
               </Text>
 
                   <View style={styles.inputWrap}>
                     <Ionicons name="hardware-chip" size={18} color={colors.textSecondary} style={styles.inputIcon} />
                     <TextInput
                       style={styles.input}
-                      placeholder="Target Tap ID"
+                      placeholder={t('targetTapId')}
                       placeholderTextColor={colors.textLight}
                       value={targetTapId}
                       onChangeText={(v) => { clearError(); setTargetTapId(v); }}
@@ -242,7 +218,7 @@ export function ShareWaterScreen() {
                     <Ionicons name="person" size={18} color={colors.textSecondary} style={styles.inputIcon} />
                     <TextInput
                       style={styles.input}
-                      placeholder="Recipient Customer ID (optional)"
+                      placeholder={t('recipientCustomerId')}
                       placeholderTextColor={colors.textLight}
                       value={customerIdInput}
                       onChangeText={(v) => { clearError(); setCustomerIdInput(v); }}
@@ -253,7 +229,7 @@ export function ShareWaterScreen() {
                 <Ionicons name="water" size={18} color={colors.textSecondary} style={styles.inputIcon} />
                 <TextInput
                   style={styles.input}
-                  placeholder="Allocated liters (optional)"
+                  placeholder={t('allocatedLiters')}
                   placeholderTextColor={colors.textLight}
                   keyboardType="numeric"
                   value={allocatedLiters}
@@ -282,7 +258,7 @@ export function ShareWaterScreen() {
                   ]}>{shareError}</Text>
                 </View>
               )}
-              <Button title="Share Water" onPress={handleCreateShare} loading={loading} icon="share" fullWidth />
+              <Button title={t('shareWater')} onPress={handleCreateShare} loading={loading} icon="share" fullWidth />
             </Card>
           </FadeInView>
         </View>
@@ -291,11 +267,11 @@ export function ShareWaterScreen() {
       {activeTab === 'sent' && (
         <View style={styles.body}>
           <FadeInView delay={200}>
-            <Text style={styles.sectionTitle}>Shares Sent ({sentShares.length})</Text>
+            <Text style={styles.sectionTitle}>{t('sharesSent')} ({sentShares.length})</Text>
             {sentShares.length === 0 ? (
               <Card variant="outlined" style={styles.emptyCard}>
                 <Ionicons name="arrow-up-circle-outline" size={32} color={colors.textLight} />
-                <Text style={styles.emptyText}>No shares sent yet</Text>
+                <Text style={styles.emptyText}>{t('noSharesSentYet')}</Text>
               </Card>
             ) : (
               sentShares.map((s, i) => (
@@ -319,7 +295,7 @@ export function ShareWaterScreen() {
                     <Text style={styles.shareAllocated}>{formatLiters(s.allocatedLiters)} allocated</Text>
                     {s.status === 'active' && (
                       <Button
-                        title="Stop Sharing"
+                        title={t('stopSharing')}
                         variant="danger"
                         size="sm"
                         onPress={() => handleStopShare(s.id)}
@@ -338,78 +314,51 @@ export function ShareWaterScreen() {
       {activeTab === 'received' && (
         <View style={styles.body}>
           <FadeInView delay={200}>
-            <Text style={styles.sectionTitle}>Taps Shared With You ({sharedTaps.length})</Text>
+            <Text style={styles.sectionTitle}>{t('tapsSharedWithYou')} ({sharedTaps.length})</Text>
             {sharedTaps.length === 0 ? (
               <Card variant="outlined" style={styles.emptyCard}>
                 <Ionicons name="arrow-down-circle-outline" size={32} color={colors.textLight} />
-                <Text style={styles.emptyText}>No taps shared with you yet</Text>
+                <Text style={styles.emptyText}>{t('noTapsSharedWithYou')}</Text>
               </Card>
             ) : (
-              sharedTaps.map((st, i) => {
-                const isOpen = st.currentValveState === 'OPEN';
-                return (
-                  <FadeInView key={st.shareId} delay={250 + i * 60}>
-                    <Card variant="elevated" style={styles.tapCard}>
-                      <View style={styles.tapHeader}>
-                        <View>
-                          <Text style={styles.tapTitle}>{st.deviceName}</Text>
-                          <Text style={styles.tapSubtitle}>Shared by: {st.fromName}</Text>
-                        </View>
-                        <View style={[styles.valveBadge, { backgroundColor: isOpen ? colors.successLight : colors.dangerLight }]}>
-                          <Text style={{ color: isOpen ? colors.success : colors.danger, fontSize: 12, fontWeight: '700' }}>
-                            {isOpen ? 'OPEN' : 'CLOSED'}
-                          </Text>
-                        </View>
+              sharedTaps.map((st, i) => (
+                <FadeInView key={st.shareId} delay={250 + i * 60}>
+                  <Card variant="elevated" style={styles.tapCard}>
+                    <View style={styles.tapHeader}>
+                      <View>
+                        <Text style={styles.tapTitle}>{st.deviceName}</Text>
+                        <Text style={styles.tapSubtitle}>{t('sharedBy')}: {st.fromName}</Text>
                       </View>
+                      <View style={[styles.valveBadge, { backgroundColor: st.currentValveState === 'OPEN' ? colors.successLight : colors.dangerLight }]}>
+                        <Text style={{ color: st.currentValveState === 'OPEN' ? colors.success : colors.danger, fontSize: 12, fontWeight: '700' }}>
+                          {st.currentValveState === 'OPEN' ? t('valveOpen') : t('valveClosed')}
+                        </Text>
+                      </View>
+                    </View>
 
-                      <View style={styles.tapMetrics}>
-                        <Text style={styles.metricText}>Used: {formatLiters(st.dispensedLiters)}</Text>
-                        <Text style={styles.metricText}>Cost: {formatCurrency(st.dispensedCost)}</Text>
-                        <Text style={styles.metricText}>Flow: {st.flowRateLpm?.toFixed(2) ?? '0'} L/min</Text>
-                      </View>
+                    <View style={styles.tapMetrics}>
+                      <Text style={styles.metricText}>{t('used')}: {formatLiters(st.dispensedLiters)}</Text>
+                      <Text style={styles.metricText}>{t('cost')}: {formatCurrency(st.dispensedCost)}</Text>
+                      <Text style={styles.metricText}>{t('flow')}: {st.flowRateLpm?.toFixed(2) ?? '0'} L/min</Text>
+                    </View>
 
-                      <View style={styles.tapActions}>
-                        <Button
-                          title={isOpen ? 'Close' : 'Open'}
-                          size="sm"
-                          variant={isOpen ? 'danger' : 'primary'}
-                          onPress={() => handleValveAction(st.deviceId, isOpen ? 'CLOSE' : 'OPEN')}
-                          loading={busyDeviceId === st.deviceId}
-                          icon={isOpen ? 'lock-closed' : 'lock-open'}
-                        />
-                        <Button
-                          title="Set Limit"
-                          size="sm"
-                          variant="outline"
-                          onPress={() => {
-                            Alert.alert(
-                              'Set Usage Limit',
-                              `Current: ${st.allowedLiters ? formatLiters(st.allowedLiters) : 'No limit'}\nEnter the new limit in liters:`,
-                              [
-                                { text: 'Cancel', style: 'cancel' },
-                                {
-                                  text: 'Clear Limit',
-                                  style: 'destructive',
-                                  onPress: () => handleSetAllowance(st.deviceId, null),
-                                },
-                              ]
-                            );
-                          }}
-                          icon="options"
-                        />
-                        <Button
-                          title="Stop"
-                          size="sm"
-                          variant="danger"
-                          onPress={() => handleStopShare(st.shareId)}
-                          loading={busyShareId === st.shareId}
-                          icon="close-circle"
-                        />
-                      </View>
-                    </Card>
-                  </FadeInView>
-                );
-              })
+                    {st.allowedLiters !== null && (
+                      <Text style={styles.metaText}>{t('limit')}: {formatLiters(st.allowedLiters)}</Text>
+                    )}
+
+                    <View style={styles.tapActions}>
+                      <Button
+                        title={t('stopSharing')}
+                        size="sm"
+                        variant="danger"
+                        onPress={() => handleStopShare(st.shareId)}
+                        loading={busyShareId === st.shareId}
+                        icon="close-circle"
+                      />
+                    </View>
+                  </Card>
+                </FadeInView>
+              ))
             )}
           </FadeInView>
         </View>
@@ -418,11 +367,11 @@ export function ShareWaterScreen() {
       {activeTab === 'requests' && (
         <View style={styles.body}>
           <FadeInView delay={200}>
-            <Text style={styles.sectionTitle}>Pending Requests ({requests.length})</Text>
+            <Text style={styles.sectionTitle}>{t('pendingRequests')} ({requests.length})</Text>
             {requests.length === 0 ? (
               <Card variant="outlined" style={styles.emptyCard}>
                 <Ionicons name="notifications-off-outline" size={32} color={colors.textLight} />
-                <Text style={styles.emptyText}>No pending requests</Text>
+                <Text style={styles.emptyText}>{t('noPendingRequests')}</Text>
               </Card>
             ) : (
               requests.map((r, i) => (
@@ -433,25 +382,25 @@ export function ShareWaterScreen() {
                         <Ionicons name="share" size={16} color="#fff" />
                       </LinearGradient>
                       <View style={{ flex: 1 }}>
-                        <Text style={styles.requestFrom}>{r.fromName} wants to share water</Text>
+                        <Text style={styles.requestFrom}>{r.fromName} {t('wantsToShareWater')}</Text>
                         <Text style={styles.requestDetail}>
-                          To: {r.toDeviceName} ({r.toDeviceId})
+                          {t('to')}: {r.toDeviceName} ({r.toDeviceId})
                         </Text>
                         {r.allocatedLiters > 0 && (
-                          <Text style={styles.requestDetail}>Limit: {formatLiters(r.allocatedLiters)}</Text>
+                          <Text style={styles.requestDetail}>{t('limit')}: {formatLiters(r.allocatedLiters)}</Text>
                         )}
                       </View>
                     </View>
                     <View style={styles.requestActions}>
                       <Button
-                        title="Approve"
+                        title={t('approve')}
                         size="sm"
                         onPress={() => handleApprove(r.id)}
                         loading={busyShareId === r.id}
                         icon="checkmark-circle"
                       />
                       <Button
-                        title="Decline"
+                        title={t('decline')}
                         size="sm"
                         variant="danger"
                         onPress={() => handleDecline(r.id)}
@@ -511,4 +460,5 @@ const styles = StyleSheet.create({
   requestFrom: { ...typography.bodyBold, color: colors.text },
   requestDetail: { ...typography.small, color: colors.textSecondary, marginTop: 2 },
   requestActions: { flexDirection: 'row', gap: spacing.sm },
+  metaText: { ...typography.small, color: colors.textSecondary, marginBottom: spacing.sm },
 });

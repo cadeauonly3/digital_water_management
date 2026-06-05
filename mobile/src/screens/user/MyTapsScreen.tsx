@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Alert, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, Modal } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -13,7 +14,7 @@ import { getDeviceById, sendDeviceCommand, updateDeviceSettings } from '../../se
 import { borderRadius, colors, spacing, typography } from '../../constants/theme';
 import { formatCurrency, formatLiters, litersToJerrycans, formatJerrycans } from '../../utils/format';
 import type { DeviceStatus, WaterUser, SharedTap } from '../../types';
-import { getSharedTaps } from '../../services/shareService';
+import { getSharedTaps, stopShare } from '../../services/shareService';
 
 type Props = {
   navigation: BottomTabNavigationProp<UserTabParamList, 'MyTaps'>;
@@ -21,6 +22,7 @@ type Props = {
 
 export function MyTapsScreen({ navigation }: Props) {
   const { customerId: authCustomerId, waterUser: initial, loading: authLoading, user: sessionUser } = useAuth();
+  const { t } = useTranslation();
   const [user, setUser] = useState<WaterUser | null>(initial);
   const [customerId, setCustomerId] = useState<string | null>(authCustomerId);
   const [deviceDetails, setDeviceDetails] = useState<Record<string, DeviceStatus>>({});
@@ -37,6 +39,7 @@ export function MyTapsScreen({ navigation }: Props) {
   const [linkingStatus, setLinkingStatus] = useState<{ type: 'success' | 'error' | null; message: string }>({ type: null, message: '' });
   const [deletingTapId, setDeletingTapId] = useState<string | null>(null);
   const [sharedTaps, setSharedTaps] = useState<SharedTap[]>([]);
+  const [busyShareId, setBusyShareId] = useState<number | null>(null);
   const [removeModal, setRemoveModal] = useState<{ visible: boolean; id: string; isPrimary: boolean }>({ visible: false, id: '', isPrimary: false });
   const [pinModal, setPinModal] = useState<{ visible: boolean; deviceId: string; resolve?: (pin: string) => void }>({ visible: false, deviceId: '' });
 
@@ -141,11 +144,11 @@ export function MyTapsScreen({ navigation }: Props) {
 
   const handleAddTap = async () => {
     if (authLoading) {
-      setLinkingStatus({ type: 'error', message: 'Please wait, profile is loading...' });
+      setLinkingStatus({ type: 'error', message: t('loading') });
       return;
     }
     if (!tapId.trim()) {
-      setLinkingStatus({ type: 'error', message: 'Enter a tap ID' });
+      setLinkingStatus({ type: 'error', message: t('tapId') });
       return;
     }
 
@@ -190,7 +193,7 @@ export function MyTapsScreen({ navigation }: Props) {
       setDeviceDetails((prev) => ({ ...prev, [deviceId]: updated }));
       setLinkingStatus({ type: 'success', message: `${updated.tapName || deviceId} protection updated.` });
     } catch (error) {
-      Alert.alert('Error', error instanceof Error ? error.message : 'Failed to update tap');
+      Alert.alert(t('error'), error instanceof Error ? error.message : 'Failed to update tap');
     } finally {
       setBusyDeviceId(null);
     }
@@ -218,7 +221,7 @@ export function MyTapsScreen({ navigation }: Props) {
         message: `${updated.tapName || deviceId} set to ${valveCommand}.`,
       });
     } catch (error) {
-      Alert.alert('Error', error instanceof Error ? error.message : 'Failed to update valve');
+      Alert.alert(t('error'), error instanceof Error ? error.message : 'Failed to update valve');
     } finally {
       setBusyDeviceId(null);
     }
@@ -242,7 +245,7 @@ export function MyTapsScreen({ navigation }: Props) {
       }));
       setLinkingStatus({ type: 'success', message: `${updated.tapName || deviceId} usage reset.` });
     } catch (error) {
-      Alert.alert('Error', error instanceof Error ? error.message : 'Failed to reset usage');
+      Alert.alert(t('error'), error instanceof Error ? error.message : 'Failed to reset usage');
     } finally {
       setBusyDeviceId(null);
     }
@@ -258,7 +261,7 @@ export function MyTapsScreen({ navigation }: Props) {
     console.log(`[handleRemoveTap] Remove button pressed for: ${id}`);
     if (!customerId) {
       console.error('[handleRemoveTap] No customerId available!');
-      Alert.alert('Error', 'Customer ID not found. Please refresh and try again.');
+      Alert.alert(t('error'), 'Customer ID not found. Please refresh and try again.');
       setRemoveModal({ visible: false, id: '', isPrimary: false });
       return;
     }
@@ -270,6 +273,27 @@ export function MyTapsScreen({ navigation }: Props) {
   const cancelRemoveTap = () => {
     console.log('[handleRemoveTap] Cancel pressed');
     setRemoveModal({ visible: false, id: '', isPrimary: false });
+  };
+
+  const handleStopSharedTap = (shareId: number) => {
+    Alert.alert(t('stopSharing'), t('stopSharingConfirm'), [
+      { text: t('cancel'), style: 'cancel' },
+      {
+        text: t('close'),
+        style: 'destructive',
+        onPress: async () => {
+          setBusyShareId(shareId);
+          try {
+            await stopShare(shareId);
+            setSharedTaps((prev) => prev.filter((s) => s.shareId !== shareId));
+          } catch (error) {
+            Alert.alert(t('error'), error instanceof Error ? error.message : t('error'));
+          } finally {
+            setBusyShareId(null);
+          }
+        },
+      },
+    ]);
   };
 
   const performDelete = async (id: string) => {
@@ -290,7 +314,7 @@ export function MyTapsScreen({ navigation }: Props) {
       });
       
       console.log(`[performDelete] Delete completed successfully for: ${id}`);
-      Alert.alert('Success', `Tap ${id} has been removed.`);
+      Alert.alert(t('success'), t('tapRemoved'));
       setLinkingStatus({ 
         type: 'success', 
         message: `${id} has been removed successfully.` 
@@ -302,8 +326,8 @@ export function MyTapsScreen({ navigation }: Props) {
         message: error instanceof Error ? error.message : String(error),
         stack: error instanceof Error ? error.stack : 'N/A',
       });
-      const errorMsg = error instanceof Error ? error.message : 'Failed to remove tap';
-      Alert.alert('Delete Failed', errorMsg);
+      const errorMsg = error instanceof Error ? error.message : t('error');
+      Alert.alert(t('error'), errorMsg);
       setLinkingStatus({ 
         type: 'error', 
         message: errorMsg
@@ -328,33 +352,33 @@ export function MyTapsScreen({ navigation }: Props) {
             <Ionicons name="hardware-chip" size={28} color="#fff" />
           </View>
           <View>
-            <Text style={styles.headerTitle}>My Watering Taps</Text>
-            <Text style={styles.headerSub}>{tapCount} tap{tapCount !== 1 ? 's' : ''} linked</Text>
+            <Text style={styles.headerTitle}>{t('myWateringTaps')}</Text>
+            <Text style={styles.headerSub}>{tapCount} {tapCount !== 1 ? t('tapsLinked') : t('tapLinked')}</Text>
           </View>
         </View>
         <View style={styles.headerAppRow}>
           <Ionicons name="water" size={10} color="rgba(255,255,255,0.5)" />
-          <Text style={styles.headerAppName}>Smart Water Monitoring Application</Text>
+          <Text style={styles.headerAppName}>{t('appSubtitle')}</Text>
         </View>
       </LinearGradient>
 
       <View style={styles.body}>
         <FadeInView delay={200}>
           <Card variant="elevated" style={styles.addCard}>
-            <Text style={styles.sectionTitle}>Add New Tap</Text>
+            <Text style={styles.sectionTitle}>{t('addNewTap')}</Text>
             <View style={styles.inputWrap}>
               <Ionicons name="pricetag" size={18} color={colors.textSecondary} style={styles.inputIcon} />
-              <TextInput style={styles.input} placeholder="Tap ID" placeholderTextColor={colors.textLight} value={tapId} onChangeText={setTapId} autoCapitalize="characters" />
+              <TextInput style={styles.input} placeholder={t('tapId')} placeholderTextColor={colors.textLight} value={tapId} onChangeText={setTapId} autoCapitalize="characters" />
             </View>
             <View style={styles.inputWrap}>
               <Ionicons name="bookmark" size={18} color={colors.textSecondary} style={styles.inputIcon} />
-              <TextInput style={styles.input} placeholder="Tap name" placeholderTextColor={colors.textLight} value={tapName} onChangeText={setTapName} />
+              <TextInput style={styles.input} placeholder={t('tapName')} placeholderTextColor={colors.textLight} value={tapName} onChangeText={setTapName} />
             </View>
             <View style={styles.inputWrap}>
               <Ionicons name="lock-closed" size={18} color={colors.textSecondary} style={styles.inputIcon} />
-              <TextInput style={styles.input} placeholder="Personal PIN (optional, for tap protection)" placeholderTextColor={colors.textLight} value={personalPin} onChangeText={setPersonalPin} maxLength={10} secureTextEntry />
+              <TextInput style={styles.input} placeholder={t('personalPin')} placeholderTextColor={colors.textLight} value={personalPin} onChangeText={setPersonalPin} maxLength={10} secureTextEntry />
             </View>
-            <Button title={authLoading ? 'Loading profile...' : 'Link Watering Tap'} onPress={handleAddTap} loading={linking || authLoading} fullWidth icon="add-circle" disabled={authLoading} />
+            <Button title={authLoading ? t('loading') : t('linkWateringTap')} onPress={handleAddTap} loading={linking || authLoading} fullWidth icon="add-circle" disabled={authLoading} />
             {linkingStatus.type && (
               <View style={[styles.feedbackMessage, linkingStatus.type === 'success' ? styles.successFeedback : styles.errorFeedback]}>
                 <Text style={[styles.feedbackText, { color: linkingStatus.type === 'success' ? colors.success : colors.danger }]}>{linkingStatus.message}</Text>
@@ -377,7 +401,7 @@ export function MyTapsScreen({ navigation }: Props) {
                     </LinearGradient>
                     <View style={{ flex: 1 }}>
                       <Text style={styles.tapTitle}>{detail?.tapName || id}</Text>
-                      <Text style={styles.tapSubtitle}>{id}{isPrimary ? ' | Primary' : ''}</Text>
+                      <Text style={styles.tapSubtitle}>{id}{isPrimary ? ` | ${t('primary')}` : ''}</Text>
                     </View>
                   </View>
                   <TouchableOpacity onPress={() => handleRemoveTap(id, isPrimary)} disabled={loading}>
@@ -387,31 +411,31 @@ export function MyTapsScreen({ navigation }: Props) {
 
                 <View style={styles.metricsRow}>
                   <View style={styles.metricCard}>
-                    <Text style={styles.metricLabel}>Fetched</Text>
+                    <Text style={styles.metricLabel}>{t('used')}</Text>
                     <Text style={styles.metricValue}>{formatJerrycans(litersToJerrycans(detail?.dispensedLiters ?? 0, detail?.litersPerJerrycan ?? 20))}</Text>
                   </View>
                   <View style={styles.metricCard}>
-                    <Text style={styles.metricLabel}>Cost</Text>
+                    <Text style={styles.metricLabel}>{t('cost')}</Text>
                     <Text style={styles.metricValue}>{formatCurrency(detail?.dispensedCost ?? 0)}</Text>
                   </View>
                   <View style={styles.metricCard}>
-                    <Text style={styles.metricLabel}>Flow</Text>
+                    <Text style={styles.metricLabel}>{t('flow')}</Text>
                     <Text style={styles.metricValue}>{Number(detail?.flowRateLpm ?? 0).toFixed(2)} L/min</Text>
                   </View>
                 </View>
 
                 <View style={styles.metaGrid}>
-                  <Text style={styles.metaText}>Price: FRW {Number(detail?.pricePerJerrycan ?? 50).toFixed(0)} per {Number(detail?.litersPerJerrycan ?? 20).toFixed(0)} L</Text>
+                  <Text style={styles.metaText}>{t('price')}: FRW {Number(detail?.pricePerJerrycan ?? 50).toFixed(0)} per {Number(detail?.litersPerJerrycan ?? 20).toFixed(0)} L</Text>
                   <ValveStatusDisplay detail={detail} />
                   <Text style={styles.metaText}>Wi-Fi: {detail?.wifiRssi ?? '--'} dBm</Text>
-                  <Text style={styles.metaText}>Last sync: {detail?.lastTelemetryAt ? new Date(Number(detail.lastTelemetryAt)).toLocaleTimeString() : '--:--'}</Text>
+                  <Text style={styles.metaText}>{t('lastSync')}: {detail?.lastTelemetryAt ? new Date(Number(detail.lastTelemetryAt)).toLocaleTimeString() : '--:--'}</Text>
                 </View>
 
                 <View style={styles.inputWrap}>
                   <Ionicons name="bookmark" size={18} color={colors.textSecondary} style={styles.inputIcon} />
                   <TextInput
                     style={styles.input}
-                    placeholder="Tap name"
+                    placeholder={t('tapName')}
                     placeholderTextColor={colors.textLight}
                     value={nameDrafts[id] ?? detail?.tapName ?? ''}
                     onChangeText={(value) => setNameDrafts((prev) => ({ ...prev, [id]: value }))}
@@ -421,7 +445,7 @@ export function MyTapsScreen({ navigation }: Props) {
                   <Ionicons name="water" size={18} color={colors.textSecondary} style={styles.inputIcon} />
                   <TextInput
                     style={styles.input}
-                    placeholder="Allowed liters before auto-close"
+                    placeholder={t('setDailyAllowance')}
                     placeholderTextColor={colors.textLight}
                     keyboardType="numeric"
                     value={allowanceDrafts[id] ?? ''}
@@ -432,7 +456,7 @@ export function MyTapsScreen({ navigation }: Props) {
                   <Ionicons name="lock-closed" size={18} color={colors.textSecondary} style={styles.inputIcon} />
                   <TextInput
                     style={styles.input}
-                    placeholder="Personal PIN (4-10 digits)"
+                    placeholder={t('personalPin')}
                     placeholderTextColor={colors.textLight}
                     keyboardType="number-pad"
                     secureTextEntry
@@ -445,18 +469,18 @@ export function MyTapsScreen({ navigation }: Props) {
                 {limitReached && (
                   <View style={styles.warningBox}>
                     <Ionicons name="alert-circle" size={16} color={colors.danger} />
-                    <Text style={styles.warningText}>This tap reached the limit set by administration and closed automatically.</Text>
+                    <Text style={styles.warningText}>{t('allowanceReached')}</Text>
                   </View>
                 )}
 
                 <View style={styles.actionRow}>
-                  <Button title="Save Settings" size="sm" onPress={() => handleSaveSettings(id)} loading={busyDeviceId === id} icon="save" />
-                  <Button title="Open" size="sm" onPress={() => handleValveAction(id, 'OPEN')} loading={busyDeviceId === id} icon="lock-open" />
-                  <Button title="Close" size="sm" variant="danger" onPress={() => handleValveAction(id, 'CLOSE')} loading={busyDeviceId === id} icon="lock-closed" />
+                  <Button title={t('saveSettings')} size="sm" onPress={() => handleSaveSettings(id)} loading={busyDeviceId === id} icon="save" />
+                  <Button title={t('open')} size="sm" onPress={() => handleValveAction(id, 'OPEN')} loading={busyDeviceId === id} icon="lock-open" />
+                  <Button title={t('close')} size="sm" variant="danger" onPress={() => handleValveAction(id, 'CLOSE')} loading={busyDeviceId === id} icon="lock-closed" />
                 </View>
-                <Button title="Reset fetched water for this tap" variant="outline" onPress={() => handleResetUsage(id)} loading={busyDeviceId === id} fullWidth icon="refresh" />
+                <Button title={t('resetFetchedWater')} variant="outline" onPress={() => handleResetUsage(id)} loading={busyDeviceId === id} fullWidth icon="refresh" />
                 <Text style={styles.tapHelpText}>
-                  You control your own linked tap here. National administration can still monitor every tap and manage country-wide registration and reporting.
+                  {t('tapHelp')}
                 </Text>
               </Card>
             </FadeInView>
@@ -469,8 +493,8 @@ export function MyTapsScreen({ navigation }: Props) {
               <View style={styles.emptyIcon}>
                 <Ionicons name="water-outline" size={40} color={colors.textLight} />
               </View>
-              <Text style={styles.emptyTitle}>No Watering Taps</Text>
-              <Text style={styles.emptyText}>Link your first watering tap above to start monitoring it securely.</Text>
+              <Text style={styles.emptyTitle}>{t('noData')}</Text>
+              <Text style={styles.emptyText}>{t('tapHelp')}</Text>
             </Card>
           </FadeInView>
         )}
@@ -482,7 +506,7 @@ export function MyTapsScreen({ navigation }: Props) {
               <LinearGradient colors={[colors.secondaryDark, colors.secondary]} style={styles.sectionDividerDot}>
                 <Ionicons name="people" size={14} color="#fff" />
               </LinearGradient>
-              <Text style={styles.sectionDividerText}>Taps Shared With You ({sharedTaps.length})</Text>
+              <Text style={styles.sectionDividerText}>{t('tapsSharedWithYou')} ({sharedTaps.length})</Text>
             </View>
             {sharedTaps.map((st, i) => (
               <FadeInView key={`shared-${st.shareId}`} delay={260 + i * 80}>
@@ -494,32 +518,41 @@ export function MyTapsScreen({ navigation }: Props) {
                       </LinearGradient>
                       <View style={{ flex: 1 }}>
                         <Text style={styles.tapTitle}>{st.deviceName}</Text>
-                        <Text style={styles.tapSubtitle}>Shared by: {st.fromName}</Text>
+                        <Text style={styles.tapSubtitle}>{t('sharedBy')}: {st.fromName}</Text>
                       </View>
                     </View>
                     <View style={[styles.valveBadgeMini, { backgroundColor: st.currentValveState === 'OPEN' ? colors.successLight : colors.dangerLight }]}>
                       <Text style={{ color: st.currentValveState === 'OPEN' ? colors.success : colors.danger, fontSize: 11, fontWeight: '700' }}>
-                        {st.currentValveState === 'OPEN' ? 'OPEN' : 'CLOSED'}
+                        {st.currentValveState === 'OPEN' ? t('valveOpen') : t('valveClosed')}
                       </Text>
                     </View>
                   </View>
                   <View style={styles.metricsRow}>
                     <View style={styles.metricCard}>
-                      <Text style={styles.metricLabel}>Used</Text>
+                      <Text style={styles.metricLabel}>{t('used')}</Text>
                       <Text style={styles.metricValue}>{formatLiters(st.dispensedLiters)}</Text>
                     </View>
                     <View style={styles.metricCard}>
-                      <Text style={styles.metricLabel}>Cost</Text>
+                      <Text style={styles.metricLabel}>{t('cost')}</Text>
                       <Text style={styles.metricValue}>{formatCurrency(st.dispensedCost)}</Text>
                     </View>
                     <View style={styles.metricCard}>
-                      <Text style={styles.metricLabel}>Flow</Text>
+                      <Text style={styles.metricLabel}>{t('flow')}</Text>
                       <Text style={styles.metricValue}>{st.flowRateLpm?.toFixed(2) ?? '0'} L/min</Text>
                     </View>
                   </View>
                   {st.allowedLiters !== null && (
-                    <Text style={styles.metaText}>Limit: {formatLiters(st.allowedLiters)}</Text>
+                    <Text style={styles.metaText}>{t('limit')}: {formatLiters(st.allowedLiters)}</Text>
                   )}
+                  <Button
+                    title={t('stopSharing')}
+                    variant="danger"
+                    size="sm"
+                    onPress={() => handleStopSharedTap(st.shareId)}
+                    loading={busyShareId === st.shareId}
+                    icon="close-circle"
+                    fullWidth
+                  />
                 </Card>
               </FadeInView>
             ))}
@@ -538,14 +571,14 @@ export function MyTapsScreen({ navigation }: Props) {
       <Modal visible={removeModal.visible} transparent animationType="fade" onRequestClose={cancelRemoveTap}>
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>Remove {removeModal.isPrimary ? 'PRIMARY TAP' : removeModal.id}?</Text>
-            <Text style={styles.modalMessage}>This tap will be unlinked from your account.</Text>
+            <Text style={styles.modalTitle}>{removeModal.isPrimary ? `${t('removeTap')} ${t('primary')}` : `${t('removeTap')} ${removeModal.id}`}</Text>
+            <Text style={styles.modalMessage}>{t('removeTapMessage')}</Text>
             <View style={styles.modalActions}>
               <TouchableOpacity style={styles.modalCancelBtn} onPress={cancelRemoveTap}>
-                <Text style={styles.modalCancelText}>Cancel</Text>
+                <Text style={styles.modalCancelText}>{t('cancel')}</Text>
               </TouchableOpacity>
               <TouchableOpacity style={styles.modalRemoveBtn} onPress={confirmRemoveTap}>
-                <Text style={styles.modalRemoveText}>Remove</Text>
+                <Text style={styles.modalRemoveText}>{t('remove')}</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -621,18 +654,19 @@ const styles = StyleSheet.create({
 });
 
 function PinEntryModal({ deviceId, onSubmit, onCancel }: { deviceId: string; onSubmit: (pin: string) => void; onCancel: () => void }) {
+  const { t } = useTranslation();
   const [pin, setPin] = useState('');
 
   return (
     <View style={styles.pinOverlay}>
       <View style={styles.pinContent}>
-        <Text style={styles.pinTitle}>Tap PIN Required</Text>
-        <Text style={styles.pinMessage}>This tap was closed by administration. Enter the tap PIN to open it.</Text>
+        <Text style={styles.pinTitle}>{t('tapPinRequired')}</Text>
+        <Text style={styles.pinMessage}>{t('tapPinMessage')}</Text>
         <TextInput
           style={styles.pinInput}
           value={pin}
           onChangeText={(text) => setPin(text.replace(/[^0-9]/g, ''))}
-          placeholder="Enter PIN"
+          placeholder={t('enterPin')}
           placeholderTextColor="#94a3b8"
           keyboardType="number-pad"
           maxLength={10}
@@ -640,10 +674,10 @@ function PinEntryModal({ deviceId, onSubmit, onCancel }: { deviceId: string; onS
         />
         <View style={styles.pinActions}>
           <TouchableOpacity style={styles.pinCancelBtn} onPress={onCancel}>
-            <Text style={styles.pinCancelText}>Cancel</Text>
+            <Text style={styles.pinCancelText}>{t('cancel')}</Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.pinSubmitBtn} onPress={() => onSubmit(pin)}>
-            <Text style={styles.pinSubmitText}>Open Tap</Text>
+            <Text style={styles.pinSubmitText}>{t('openTap')}</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -651,25 +685,28 @@ function PinEntryModal({ deviceId, onSubmit, onCancel }: { deviceId: string; onS
   );
 }
 
-const REASON_LABELS: Record<string, { label: string; color: string; bg: string }> = {
-  payment_required: { label: 'Payment overdue — pay bill to restore', color: '#DC2626', bg: '#FEE2E2' },
-  manual_closed: { label: 'Closed by administration — PIN required to open', color: '#D97706', bg: '#FEF3C7' },
-  allowance_reached: { label: 'Usage limit reached — tap closed automatically', color: '#D97706', bg: '#FEF3C7' },
-  ready: { label: 'Open', color: '#16A34A', bg: '#DCFCE7' },
-};
-
 function ValveStatusDisplay({ detail }: { detail: DeviceStatus | undefined }) {
+  const { t } = useTranslation();
   const cs = detail?.controlState;
   const isOpen = cs?.valveCommand === 'OPEN' || detail?.currentValveState === 'OPEN';
   const reason = cs?.reason || 'ready';
-  const info = REASON_LABELS[reason] || REASON_LABELS.ready;
+  const getReasonInfo = (r: string) => {
+    const labels: Record<string, { label: string; color: string; bg: string }> = {
+      payment_required: { label: 'Payment overdue — pay bill to restore', color: '#DC2626', bg: '#FEE2E2' },
+      manual_closed: { label: 'Closed by administration — PIN required to open', color: '#D97706', bg: '#FEF3C7' },
+      allowance_reached: { label: 'Usage limit reached — tap closed automatically', color: '#D97706', bg: '#FEF3C7' },
+      ready: { label: t('open'), color: '#16A34A', bg: '#DCFCE7' },
+    };
+    return labels[r] || labels.ready;
+  };
+  const info = getReasonInfo(reason);
 
   if (isOpen) {
     return (
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-        <Text style={styles.metaText}>Valve: </Text>
+        <Text style={styles.metaText}>{t('valve')}: </Text>
         <View style={{ backgroundColor: '#DCFCE7', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10 }}>
-          <Text style={{ color: '#16A34A', fontSize: 12, fontWeight: '700' }}>OPEN</Text>
+          <Text style={{ color: '#16A34A', fontSize: 12, fontWeight: '700' }}>{t('valveOpen')}</Text>
         </View>
       </View>
     );
@@ -678,9 +715,9 @@ function ValveStatusDisplay({ detail }: { detail: DeviceStatus | undefined }) {
   return (
     <View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-        <Text style={styles.metaText}>Valve: </Text>
+        <Text style={styles.metaText}>{t('valve')}: </Text>
         <View style={{ backgroundColor: '#FEE2E2', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10 }}>
-          <Text style={{ color: '#DC2626', fontSize: 12, fontWeight: '700' }}>CLOSED</Text>
+          <Text style={{ color: '#DC2626', fontSize: 12, fontWeight: '700' }}>{t('valveClosed')}</Text>
         </View>
       </View>
       <View style={{ backgroundColor: info.bg, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, marginTop: 4 }}>

@@ -8,11 +8,13 @@ import { FadeInView } from '../../components/FadeInView';
 import { getDailyStats, getWeeklyStats, getMonthlyStats, getYearlyStats, getUsageComparison, getPredictions } from '../../services/statisticsService';
 import { colors, spacing, typography, borderRadius } from '../../constants/theme';
 import { formatLiters, formatCurrency } from '../../utils/format';
+import { useTranslation } from 'react-i18next';
 import type { UsageStat, UsageComparison, WaterPredictions } from '../../types';
 
 type Period = 'daily' | 'weekly' | 'monthly' | 'yearly';
 
 export function WaterStatisticsScreen() {
+  const { t } = useTranslation();
   const { customerId } = useAuth();
   const [activePeriod, setActivePeriod] = useState<Period>('daily');
   const [stats, setStats] = useState<UsageStat[]>([]);
@@ -78,10 +80,10 @@ export function WaterStatisticsScreen() {
   };
 
   const periods: { key: Period; label: string }[] = [
-    { key: 'daily', label: 'Daily' },
-    { key: 'weekly', label: 'Weekly' },
-    { key: 'monthly', label: 'Monthly' },
-    { key: 'yearly', label: 'Yearly' },
+    { key: 'daily', label: t('daily') },
+    { key: 'weekly', label: t('weekly') },
+    { key: 'monthly', label: t('monthly') },
+    { key: 'yearly', label: t('yearly') },
   ];
 
   const maxLiters = stats.length > 0 ? Math.max(...stats.map(s => s.liters || s.totalLiters || 0)) : 0;
@@ -126,8 +128,8 @@ export function WaterStatisticsScreen() {
             <Ionicons name="stats-chart" size={26} color="#fff" />
           </View>
           <View>
-            <Text style={styles.headerTitle}>Water Statistics</Text>
-            <Text style={styles.headerSub}>Usage analysis & predictions</Text>
+            <Text style={styles.headerTitle}>{t('waterStatistics')}</Text>
+            <Text style={styles.headerSub}>{t('usageAnalysis')}</Text>
           </View>
         </View>
       </LinearGradient>
@@ -157,21 +159,21 @@ export function WaterStatisticsScreen() {
           <Card variant="elevated" style={styles.compareCard}>
             <View style={styles.compareHeader}>
               <Ionicons name="git-compare" size={18} color={colors.primary} />
-              <Text style={styles.compareTitle}>Comparison with previous {activePeriod}</Text>
+              <Text style={styles.compareTitle}>{t('comparison')}</Text>
             </View>
             <View style={styles.compareRow}>
               <View style={styles.compareItem}>
-                <Text style={styles.compareLabel}>Current</Text>
+                <Text style={styles.compareLabel}>{t('current')}</Text>
                 <Text style={styles.compareValue}>{formatLiters(compData.current)}</Text>
               </View>
               <Ionicons name="arrow-forward" size={20} color={colors.textLight} />
               <View style={styles.compareItem}>
-                <Text style={styles.compareLabel}>Previous</Text>
+                <Text style={styles.compareLabel}>{t('previous')}</Text>
                 <Text style={styles.compareValue}>{formatLiters(compData.previous)}</Text>
               </View>
               <View style={styles.compareDivider} />
               <View style={styles.compareItem}>
-                <Text style={styles.compareLabel}>Change</Text>
+                <Text style={styles.compareLabel}>{t('change')}</Text>
                 {renderChangeBadge(compData.change)}
               </View>
             </View>
@@ -187,7 +189,7 @@ export function WaterStatisticsScreen() {
           {stats.length === 0 ? (
             <View style={styles.noData}>
               <Ionicons name="bar-chart-outline" size={40} color={colors.textLight} />
-              <Text style={styles.noDataText}>No data for this period</Text>
+              <Text style={styles.noDataText}>{t('noDataForPeriod')}</Text>
             </View>
           ) : (
             stats.map((s, i) => {
@@ -220,7 +222,7 @@ export function WaterStatisticsScreen() {
           <Card variant="elevated" style={styles.predictionCard}>
             <View style={styles.predictionHeader}>
               <Ionicons name="analytics" size={18} color={colors.secondary} />
-              <Text style={styles.sectionTitle}>Predictions</Text>
+              <Text style={styles.sectionTitle}>{t('predictions')}</Text>
             </View>
             {predictions.basedOnMonths > 0 ? (
               <View style={styles.predictionGrid}>
@@ -229,25 +231,25 @@ export function WaterStatisticsScreen() {
                     <Ionicons name="today" size={18} color="#fff" />
                   </LinearGradient>
                   <Text style={styles.predictionValue}>{formatLiters(predictions.predictedNextDay)}</Text>
-                  <Text style={styles.predictionLabel}>Next Day</Text>
+                  <Text style={styles.predictionLabel}>{t('nextDay')}</Text>
                 </View>
                 <View style={styles.predictionItem}>
                   <LinearGradient colors={[colors.primary, colors.primaryLight]} style={styles.predictionIcon}>
                     <Ionicons name="calendar" size={18} color="#fff" />
                   </LinearGradient>
                   <Text style={styles.predictionValue}>{formatLiters(predictions.predictedNextMonth)}</Text>
-                  <Text style={styles.predictionLabel}>Next Month</Text>
+                  <Text style={styles.predictionLabel}>{t('nextMonth')}</Text>
                 </View>
                 <View style={styles.predictionItem}>
                   <LinearGradient colors={[colors.accent, colors.accentLight]} style={styles.predictionIcon}>
                     <Ionicons name="calendar-outline" size={18} color="#fff" />
                   </LinearGradient>
                   <Text style={styles.predictionValue}>{formatLiters(predictions.predictedNextYear)}</Text>
-                  <Text style={styles.predictionLabel}>Next Year</Text>
+                  <Text style={styles.predictionLabel}>{t('nextYear')}</Text>
                 </View>
               </View>
             ) : (
-              <Text style={styles.noDataText}>Need at least 1 month of data for predictions</Text>
+              <Text style={styles.noDataText}>{t('needMoreData')}</Text>
             )}
           </Card>
         </FadeInView>
@@ -258,7 +260,7 @@ export function WaterStatisticsScreen() {
           <Card variant="elevated" style={styles.allComparisons}>
             <View style={styles.compHeader}>
               <Ionicons name="analytics" size={18} color={colors.primary} />
-              <Text style={styles.sectionTitle}>All Comparisons</Text>
+              <Text style={styles.sectionTitle}>{t('allComparisons')}</Text>
             </View>
             {(['daily', 'weekly', 'monthly', 'yearly'] as Period[]).map(period => {
               const data = comparison[period as keyof UsageComparison] as { current: number; previous: number; change: number };

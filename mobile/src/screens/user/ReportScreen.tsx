@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { View, Text, StyleSheet, ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -17,6 +18,7 @@ export function ReportScreen() {
   const [loading, setLoading] = useState(true);
   const month = getCurrentMonthKey();
   const monthLabel = formatMonthKey(month);
+  const { t } = useTranslation();
 
   useEffect(() => {
     if (!customerId) return;
@@ -44,8 +46,8 @@ export function ReportScreen() {
         <LinearGradient colors={[colors.primary, colors.primaryLight]} style={styles.emptyIcon}>
           <Ionicons name="bar-chart" size={32} color="#fff" />
         </LinearGradient>
-        <Text style={styles.emptyTitle}>No data yet</Text>
-        <Text style={styles.emptyText}>Usage data for {month} will appear here</Text>
+        <Text style={styles.emptyTitle}>{t('noDataYet')}</Text>
+        <Text style={styles.emptyText}>{t('usageDataWillAppear', { month })}</Text>
       </View>
     );
   }
@@ -59,7 +61,7 @@ export function ReportScreen() {
               <Ionicons name="bar-chart" size={24} color="#fff" />
             </View>
             <View>
-              <Text style={styles.headerTitle}>Monthly Report</Text>
+              <Text style={styles.headerTitle}>{t('monthlyReport')}</Text>
               <Text style={styles.headerSub}>{monthLabel}</Text>
             </View>
           </View>
@@ -77,7 +79,7 @@ export function ReportScreen() {
               <Ionicons name="water" size={20} color="#fff" />
             </LinearGradient>
             <Text style={styles.summaryValue}>{formatJerrycans(litersToJerrycans(report.totalLiters))}</Text>
-            <Text style={styles.summaryLabel}>Total Usage</Text>
+            <Text style={styles.summaryLabel}>{t('totalUsage')}</Text>
           </Card>
         </FadeInView>
         <FadeInView delay={400} style={{ flex: 1 }}>
@@ -86,7 +88,7 @@ export function ReportScreen() {
               <Ionicons name="cash" size={20} color="#fff" />
             </LinearGradient>
             <Text style={styles.summaryValue}>{formatCurrency(report.totalCost)}</Text>
-            <Text style={styles.summaryLabel}>Total Cost</Text>
+            <Text style={styles.summaryLabel}>{t('totalCost')}</Text>
           </Card>
         </FadeInView>
       </View>
@@ -95,23 +97,23 @@ export function ReportScreen() {
         <View style={styles.statsRow}>
           <View style={styles.statItem}>
             <Ionicons name="trending-up" size={18} color={colors.success} />
-            <Text style={styles.statLabel}>Highest</Text>
+            <Text style={styles.statLabel}>{t('highest')}</Text>
             <Text style={styles.statValue}>{formatJerrycans(litersToJerrycans(report.highestDay.liters))}</Text>
             <Text style={styles.statDay}>{report.highestDay.day}</Text>
           </View>
           <View style={styles.statDivider} />
           <View style={styles.statItem}>
             <Ionicons name="trending-down" size={18} color={colors.warning} />
-            <Text style={styles.statLabel}>Lowest</Text>
+            <Text style={styles.statLabel}>{t('lowest')}</Text>
             <Text style={styles.statValue}>{formatJerrycans(litersToJerrycans(report.lowestDay.liters))}</Text>
             <Text style={styles.statDay}>{report.lowestDay.day}</Text>
           </View>
           <View style={styles.statDivider} />
           <View style={styles.statItem}>
             <Ionicons name="pulse" size={18} color={colors.primary} />
-            <Text style={styles.statLabel}>Average</Text>
+            <Text style={styles.statLabel}>{t('average')}</Text>
             <Text style={styles.statValue}>{formatJerrycans(litersToJerrycans(report.averageLiters))}</Text>
-            <Text style={styles.statDay}>per day</Text>
+            <Text style={styles.statDay}>{t('perDay')}</Text>
           </View>
         </View>
       </FadeInView>
@@ -121,7 +123,7 @@ export function ReportScreen() {
           <View style={styles.summaryStripItem}>
             <Ionicons name="flash" size={18} color={colors.warning} />
             <View>
-              <Text style={styles.summaryStripLabel}>Peak usage day</Text>
+              <Text style={styles.summaryStripLabel}>{t('peakUsageDay')}</Text>
               <Text style={styles.summaryStripValue}>{report.highestDay.day} at {formatJerrycans(litersToJerrycans(report.highestDay.liters))}</Text>
             </View>
           </View>
@@ -129,7 +131,7 @@ export function ReportScreen() {
           <View style={styles.summaryStripItem}>
             <Ionicons name="wallet" size={18} color={colors.primary} />
             <View>
-              <Text style={styles.summaryStripLabel}>Rate applied</Text>
+              <Text style={styles.summaryStripLabel}>{t('rateApplied')}</Text>
               <Text style={styles.summaryStripValue}>
                 {formatCurrency(report.totalCost / Math.max(report.totalLiters, 1))} / L
               </Text>
@@ -139,7 +141,7 @@ export function ReportScreen() {
       </FadeInView>
 
       <FadeInView delay={600}>
-        <Text style={styles.sectionTitle}>Daily Breakdown</Text>
+        <Text style={styles.sectionTitle}>{t('dailyBreakdown')}</Text>
       </FadeInView>
 
       {report.dailyBreakdown.map((d, idx) => {

@@ -49,6 +49,7 @@ export interface NotificationItem {
   body: string;
   read: boolean;
   createdAt: number;
+  metadata?: Record<string, unknown>;
 }
 
 export interface TapDetail {
@@ -205,6 +206,7 @@ export interface WaterPurchase {
   transactionId: string;
   status: string;
   createdAt: number;
+  deviceId?: string;
 }
 
 // Statistics types

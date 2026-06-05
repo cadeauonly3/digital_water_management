@@ -4,6 +4,7 @@ import { ActivityIndicator, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { AuthProvider, useAuth } from './src/context/AuthContext';
 import { AppNavigator, AuthNavigator } from './src/navigation/AppNavigator';
+import './src/i18n';
 
 function AppContent() {
   const { user, loading, showWelcomeScreen } = useAuth();

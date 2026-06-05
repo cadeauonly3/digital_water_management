@@ -17,6 +17,10 @@ export function formatCurrency(amount: number): string {
   return `FRW ${amount.toLocaleString('en-RW', { maximumFractionDigits: 0 })}`;
 }
 
+export function formatRate(rate: number): string {
+  return `FRW ${Number(rate).toFixed(2)}/L`;
+}
+
 export function getCurrentMonthKey(): string {
   const now = new Date();
   const y = now.getFullYear();
