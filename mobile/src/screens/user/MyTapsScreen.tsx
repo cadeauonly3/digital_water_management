@@ -11,9 +11,10 @@ import { FadeInView } from '../../components/FadeInView';
 import type { UserTabParamList } from '../../navigation/types';
 import { linkWaterTapToCustomer, subscribeToUser, unlinkWaterTap, getUserByCustomerId, getUserByUid, updateWaterTapProfile } from '../../services/userService';
 import { getDeviceById, sendDeviceCommand, updateDeviceSettings } from '../../services/deviceService';
+import { getSentShares, getReceivedShares } from '../../services/shareService';
 import { borderRadius, colors, spacing, typography } from '../../constants/theme';
-import { formatCurrency, formatLiters, litersToJerrycans, formatJerrycans } from '../../utils/format';
-import type { DeviceStatus, WaterUser, SharedTap } from '../../types';
+import { formatCurrency, formatLiters, litersToJerrycans, formatJerrycans, jerrycansToLiters, safeFormatTime } from '../../utils/format';
+import type { DeviceStatus, WaterUser, SharedTap, WaterShare } from '../../types';
 import { getSharedTaps, stopShare } from '../../services/shareService';
 
 type Props = {
@@ -39,9 +40,11 @@ export function MyTapsScreen({ navigation }: Props) {
   const [linkingStatus, setLinkingStatus] = useState<{ type: 'success' | 'error' | null; message: string }>({ type: null, message: '' });
   const [deletingTapId, setDeletingTapId] = useState<string | null>(null);
   const [sharedTaps, setSharedTaps] = useState<SharedTap[]>([]);
+  const [sentShares, setSentShares] = useState<WaterShare[]>([]);
   const [busyShareId, setBusyShareId] = useState<number | null>(null);
   const [removeModal, setRemoveModal] = useState<{ visible: boolean; id: string; isPrimary: boolean }>({ visible: false, id: '', isPrimary: false });
   const [pinModal, setPinModal] = useState<{ visible: boolean; deviceId: string; resolve?: (pin: string) => void }>({ visible: false, deviceId: '' });
+  const [saveFeedback, setSaveFeedback] = useState<Record<string, { type: 'success' | 'error'; message: string }>>({});
 
   const loadUser = async (activeCustomerId: string) => {
     const refreshed = await getUserByCustomerId(activeCustomerId);
@@ -57,6 +60,15 @@ export function MyTapsScreen({ navigation }: Props) {
     try {
       const taps = await getSharedTaps();
       setSharedTaps(taps);
+    } catch {
+      // ignore
+    }
+  };
+
+  const loadShares = async () => {
+    try {
+      const [sent, received] = await Promise.all([getSentShares(), getReceivedShares()]);
+      setSentShares(sent);
     } catch {
       // ignore
     }
@@ -90,7 +102,7 @@ export function MyTapsScreen({ navigation }: Props) {
       const next = { ...prev };
       ids.forEach((id) => {
         const allowed = nextDetails[id]?.allowedLiters;
-        next[id] = prev[id] ?? (allowed === null || allowed === undefined ? '' : String(allowed));
+        next[id] = prev[id] ?? (allowed === null || allowed === undefined ? '' : String(litersToJerrycans(allowed)));
       });
       return next;
     });
@@ -111,6 +123,7 @@ export function MyTapsScreen({ navigation }: Props) {
   useEffect(() => {
     if (!customerId) return;
     void loadSharedTaps();
+    void loadShares();
     const unsub = subscribeToUser(customerId, (u) => {
       if (u) {
         const normalized = { ...u, tapIds: Array.isArray(u.tapIds) ? u.tapIds : [] };
@@ -121,7 +134,8 @@ export function MyTapsScreen({ navigation }: Props) {
         setDeviceDetails({});
       }
     });
-    return unsub;
+    const sharedInterval = setInterval(() => { void loadSharedTaps(); void loadShares(); }, 10000);
+    return () => { unsub(); clearInterval(sharedInterval); };
   }, [customerId]);
 
   useEffect(() => {
@@ -137,6 +151,7 @@ export function MyTapsScreen({ navigation }: Props) {
       await loadUser(customerId);
       await loadDevices(user?.tapIds ?? []);
       await loadSharedTaps();
+      await loadShares();
     } finally {
       setRefreshing(false);
     }
@@ -164,6 +179,12 @@ export function MyTapsScreen({ navigation }: Props) {
       const normalizedTapId = tapId.trim().toUpperCase();
       await linkWaterTapToCustomer(activeCustomerId, normalizedTapId, tapName.trim() || normalizedTapId, personalPin.trim() || undefined);
       await loadUser(activeCustomerId);
+      try {
+        const newDevice = await getDeviceById(normalizedTapId);
+        setDeviceDetails((prev) => ({ ...prev, [normalizedTapId]: newDevice }));
+      } catch {
+        // Ignore if device details not immediately available
+      }
       setCustomerId(activeCustomerId);
       setTapId('');
       setTapName('');
@@ -181,9 +202,11 @@ export function MyTapsScreen({ navigation }: Props) {
     setBusyDeviceId(deviceId);
     try {
       const allowedText = allowanceDrafts[deviceId]?.trim() ?? '';
+      const allowedLiters = allowedText ? jerrycansToLiters(Number(allowedText)) : null;
       await updateDeviceSettings(deviceId, {
         tapName: nameDrafts[deviceId]?.trim() || deviceId,
-        allowedLiters: allowedText ? Number(allowedText) : null,
+        allowedLiters,
+        autoCloseEnabled: allowedLiters !== null && allowedLiters > 0,
       });
       await updateWaterTapProfile(customerId, deviceId, {
         tapName: nameDrafts[deviceId]?.trim() || deviceId,
@@ -191,9 +214,12 @@ export function MyTapsScreen({ navigation }: Props) {
       });
       const updated = await getDeviceById(deviceId);
       setDeviceDetails((prev) => ({ ...prev, [deviceId]: updated }));
-      setLinkingStatus({ type: 'success', message: `${updated.tapName || deviceId} protection updated.` });
+      setSaveFeedback((prev) => ({ ...prev, [deviceId]: { type: 'success', message: `Saved` } }));
+      setTimeout(() => setSaveFeedback((prev) => { const n = { ...prev }; delete n[deviceId]; return n; }), 3000);
     } catch (error) {
-      Alert.alert(t('error'), error instanceof Error ? error.message : 'Failed to update tap');
+      const msg = error instanceof Error ? error.message : 'Failed to update tap';
+      setSaveFeedback((prev) => ({ ...prev, [deviceId]: { type: 'error', message: msg } }));
+      setTimeout(() => setSaveFeedback((prev) => { const n = { ...prev }; delete n[deviceId]; return n; }), 4000);
     } finally {
       setBusyDeviceId(null);
     }
@@ -241,7 +267,7 @@ export function MyTapsScreen({ navigation }: Props) {
       setAllowanceDrafts((prev) => ({
         ...prev,
         [deviceId]:
-          updated.allowedLiters === null || updated.allowedLiters === undefined ? '' : String(updated.allowedLiters),
+          updated.allowedLiters === null || updated.allowedLiters === undefined ? '' : String(litersToJerrycans(updated.allowedLiters)),
       }));
       setLinkingStatus({ type: 'success', message: `${updated.tapName || deviceId} usage reset.` });
     } catch (error) {
@@ -252,26 +278,21 @@ export function MyTapsScreen({ navigation }: Props) {
   };
 
   const handleRemoveTap = (id: string, isPrimary: boolean) => {
-    console.log(`[handleRemoveTap] Dialog opened for tap: ${id}, customerId: ${customerId}`);
     setRemoveModal({ visible: true, id, isPrimary });
   };
 
   const confirmRemoveTap = async () => {
     const { id } = removeModal;
-    console.log(`[handleRemoveTap] Remove button pressed for: ${id}`);
     if (!customerId) {
-      console.error('[handleRemoveTap] No customerId available!');
       Alert.alert(t('error'), 'Customer ID not found. Please refresh and try again.');
       setRemoveModal({ visible: false, id: '', isPrimary: false });
       return;
     }
-    console.log(`[handleRemoveTap] Proceeding with deletion. customerId=${customerId}, tapId=${id}`);
     setRemoveModal({ visible: false, id: '', isPrimary: false });
     await performDelete(id);
   };
 
   const cancelRemoveTap = () => {
-    console.log('[handleRemoveTap] Cancel pressed');
     setRemoveModal({ visible: false, id: '', isPrimary: false });
   };
 
@@ -297,14 +318,9 @@ export function MyTapsScreen({ navigation }: Props) {
   };
 
   const performDelete = async (id: string) => {
-    console.log(`[performDelete] Starting for tapId: ${id}, customerId: ${customerId}`);
     setDeletingTapId(id);
     try {
-      console.log(`[performDelete] Calling unlinkWaterTap API...`);
       await unlinkWaterTap(customerId!, id);
-      console.log(`[performDelete] API call successful for: ${id}`);
-      
-      console.log(`[performDelete] Loading user data...`);
       await loadUser(customerId!);
       
       setDeviceDetails((prev) => {
@@ -313,19 +329,12 @@ export function MyTapsScreen({ navigation }: Props) {
         return next;
       });
       
-      console.log(`[performDelete] Delete completed successfully for: ${id}`);
       Alert.alert(t('success'), t('tapRemoved'));
       setLinkingStatus({ 
         type: 'success', 
         message: `${id} has been removed successfully.` 
       });
     } catch (error) {
-      console.error(`[performDelete] Error deleting tap: ${id}`, error);
-      console.error('[performDelete] Error details:', {
-        errorType: error instanceof Error ? error.constructor.name : typeof error,
-        message: error instanceof Error ? error.message : String(error),
-        stack: error instanceof Error ? error.stack : 'N/A',
-      });
       const errorMsg = error instanceof Error ? error.message : t('error');
       Alert.alert(t('error'), errorMsg);
       setLinkingStatus({ 
@@ -390,7 +399,6 @@ export function MyTapsScreen({ navigation }: Props) {
         {tapCount > 0 && tapIds.map((id, index) => {
           const detail = deviceDetails[id];
           const isPrimary = !user?.deviceId ? index === 0 : id === user.deviceId;
-          const limitReached = detail?.controlState?.limitReached;
           return (
             <FadeInView delay={260 + index * 80} key={id}>
               <Card variant="elevated" style={styles.tapCard}>
@@ -425,10 +433,22 @@ export function MyTapsScreen({ navigation }: Props) {
                 </View>
 
                 <View style={styles.metaGrid}>
-                  <Text style={styles.metaText}>{t('price')}: FRW {Number(detail?.pricePerJerrycan ?? 50).toFixed(0)} per {Number(detail?.litersPerJerrycan ?? 20).toFixed(0)} L</Text>
+                  <Text style={styles.metaText}>{t('price')}: FRW {Number(detail?.pricePerJerrycan ?? detail?.controlState?.pricePerJerrycan ?? 50).toFixed(0)} per {Number(detail?.litersPerJerrycan ?? detail?.controlState?.litersPerJerrycan ?? 20).toFixed(0)} L</Text>
                   <ValveStatusDisplay detail={detail} />
-                  <Text style={styles.metaText}>Wi-Fi: {detail?.wifiRssi ?? '--'} dBm</Text>
-                  <Text style={styles.metaText}>{t('lastSync')}: {detail?.lastTelemetryAt ? new Date(Number(detail.lastTelemetryAt)).toLocaleTimeString() : '--:--'}</Text>
+                  <Text style={styles.metaText}>{t('assignedTo')}: {detail?.customerName || detail?.customerId || '--'}</Text>
+                  {detail?.controlState?.autoCloseEnabled && detail?.controlState?.allowedLiters != null && (
+                    <Text style={styles.metaText}>{t('limit')}: {formatJerrycans(litersToJerrycans(detail.controlState.allowedLiters, detail?.litersPerJerrycan ?? 20))}</Text>
+                  )}
+                  {detail?.controlState?.limitReached && (
+                    <Text style={[styles.metaText, { color: colors.danger, fontWeight: '700' }]}>
+                      Allowance reached — tap auto-closed
+                    </Text>
+                  )}
+                  {sentShares.filter(s => s.toDeviceId === id).length > 0 && (
+                    <Text style={styles.metaText}>Shares: {sentShares.filter(s => s.toDeviceId === id).length} active</Text>
+                  )}
+                  <Text style={styles.metaText}>Wi-Fi: {detail?.wifiRssi ?? detail?.controlState ? `${detail.wifiRssi ?? '--'}` : '--'} dBm</Text>
+                  <Text style={styles.metaText}>{t('lastSync')}: {safeFormatTime(detail?.lastTelemetryAt)}</Text>
                 </View>
 
                 <View style={styles.inputWrap}>
@@ -445,7 +465,7 @@ export function MyTapsScreen({ navigation }: Props) {
                   <Ionicons name="water" size={18} color={colors.textSecondary} style={styles.inputIcon} />
                   <TextInput
                     style={styles.input}
-                    placeholder={t('setDailyAllowance')}
+                    placeholder={t('setDailyAllowanceJerrycans')}
                     placeholderTextColor={colors.textLight}
                     keyboardType="numeric"
                     value={allowanceDrafts[id] ?? ''}
@@ -466,18 +486,16 @@ export function MyTapsScreen({ navigation }: Props) {
                   />
                 </View>
 
-                {limitReached && (
-                  <View style={styles.warningBox}>
-                    <Ionicons name="alert-circle" size={16} color={colors.danger} />
-                    <Text style={styles.warningText}>{t('allowanceReached')}</Text>
-                  </View>
-                )}
-
                 <View style={styles.actionRow}>
                   <Button title={t('saveSettings')} size="sm" onPress={() => handleSaveSettings(id)} loading={busyDeviceId === id} icon="save" />
                   <Button title={t('open')} size="sm" onPress={() => handleValveAction(id, 'OPEN')} loading={busyDeviceId === id} icon="lock-open" />
                   <Button title={t('close')} size="sm" variant="danger" onPress={() => handleValveAction(id, 'CLOSE')} loading={busyDeviceId === id} icon="lock-closed" />
                 </View>
+                {saveFeedback[id] && (
+                  <View style={[styles.feedbackMessage, saveFeedback[id].type === 'success' ? styles.successFeedback : styles.errorFeedback]}>
+                    <Text style={[styles.feedbackText, { color: saveFeedback[id].type === 'success' ? colors.success : colors.danger }]}>{saveFeedback[id].message}</Text>
+                  </View>
+                )}
                 <Button title={t('resetFetchedWater')} variant="outline" onPress={() => handleResetUsage(id)} loading={busyDeviceId === id} fullWidth icon="refresh" />
                 <Text style={styles.tapHelpText}>
                   {t('tapHelp')}
@@ -530,19 +548,22 @@ export function MyTapsScreen({ navigation }: Props) {
                   <View style={styles.metricsRow}>
                     <View style={styles.metricCard}>
                       <Text style={styles.metricLabel}>{t('used')}</Text>
-                      <Text style={styles.metricValue}>{formatLiters(st.dispensedLiters)}</Text>
-                    </View>
-                    <View style={styles.metricCard}>
-                      <Text style={styles.metricLabel}>{t('cost')}</Text>
-                      <Text style={styles.metricValue}>{formatCurrency(st.dispensedCost)}</Text>
+                      <Text style={styles.metricValue}>{formatJerrycans(litersToJerrycans(st.dispensedLiters))}</Text>
                     </View>
                     <View style={styles.metricCard}>
                       <Text style={styles.metricLabel}>{t('flow')}</Text>
                       <Text style={styles.metricValue}>{st.flowRateLpm?.toFixed(2) ?? '0'} L/min</Text>
                     </View>
                   </View>
-                  {st.allowedLiters !== null && (
-                    <Text style={styles.metaText}>{t('limit')}: {formatLiters(st.allowedLiters)}</Text>
+                  {st.allowedLiters != null && (
+                    <Text style={styles.metaText}>
+                      {t('limit')}: {formatJerrycans(litersToJerrycans(st.allowedLiters))}
+                    </Text>
+                  )}
+                  {st.allowedLiters != null && st.allowedLiters > 0 && st.dispensedLiters >= st.allowedLiters && (
+                    <Text style={[styles.metaText, { color: colors.danger, fontWeight: '700' }]}>
+                      Allowance reached — tap closed
+                    </Text>
                   )}
                   <Button
                     title={t('stopSharing')}
@@ -641,6 +662,7 @@ const styles = StyleSheet.create({
   sectionDividerDot: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   sectionDividerText: { ...typography.bodyBold, color: colors.text },
   valveBadgeMini: { paddingHorizontal: spacing.sm, paddingVertical: 2, borderRadius: borderRadius.full },
+
   pinOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center', padding: spacing.lg },
   pinContent: { backgroundColor: colors.background, borderRadius: borderRadius.xl, padding: spacing.lg, width: '100%', maxWidth: 340 },
   pinTitle: { fontSize: 18, fontWeight: '700', color: colors.text, marginBottom: spacing.xs },

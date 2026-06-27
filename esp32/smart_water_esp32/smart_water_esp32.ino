@@ -1,27 +1,28 @@
 /**
  * Smart Water Billing and Control System
- * ESP32 + YF-S201 + relay-driven solenoid valve
+ * ESP32 + YF-S201 flow sensor + relay-driven solenoid valve
  *
- * This version talks directly to the PostgreSQL-backed backend API.
+ * Connects to the backend API with device-level API key authentication.
  *
- * Before flashing:
- * 1. Set Wi-Fi credentials.
- * 2. Set DEVICE_ID and CUSTOMER_ID.
- * 3. Set API_BASE_URL to your backend machine address reachable by the ESP32.
- * 4. Link DEVICE_ID to a customer in the mobile/admin app.
+ * SETUP INSTRUCTIONS:
+ * 1. Install libraries:  WiFiManager (tzapu), ArduinoJson, HTTPClient
+ * 2. Set DEVICE_ID to match the device registered in the admin dashboard.
+ * 3. Set API_KEY to the key generated when registering the device.
+ * 4. Set API_BASE_URL to your backend server address.
+ * 5. On first boot, connect to the ESP32's WiFi AP ("IVOMO-Setup")
+ *    and enter your WiFi credentials at 192.168.4.1.
  */
 
 #include <WiFi.h>
+#include <WiFiManager.h>
 #include <HTTPClient.h>
 #include <ArduinoJson.h>
 #include <time.h>
 
-#define WIFI_SSID "YOUR_WIFI_SSID"
-#define WIFI_PASSWORD "YOUR_WIFI_PASSWORD"
-
+// === CONFIGURATION - SET THESE BEFORE FLASHING ===
 #define API_BASE_URL "http://192.168.0.237:3000/api"
 #define DEVICE_ID "ESP32-001"
-#define CUSTOMER_ID "WC-0001"
+#define API_KEY "change-this-to-your-device-api-key"
 
 #define PULSES_PER_LITER 450.0f
 #define FLOW_PIN 4
@@ -72,6 +73,7 @@ void setValve(bool open) {
 bool apiGetJson(const String& path, JsonDocument& out) {
   HTTPClient http;
   http.begin(String(API_BASE_URL) + path);
+  http.addHeader("X-API-Key", API_KEY);
   int code = http.GET();
   if (code != 200) {
     Serial.printf("GET %s failed: %d\n", path.c_str(), code);
@@ -95,6 +97,7 @@ bool apiPostJson(const String& path, const String& body, JsonDocument* responseD
   HTTPClient http;
   http.begin(String(API_BASE_URL) + path);
   http.addHeader("Content-Type", "application/json");
+  http.addHeader("X-API-Key", API_KEY);
 
   int code = http.POST(body);
   if (code < 200 || code >= 300) {
@@ -145,7 +148,6 @@ void applyControlFromResponse(JsonDocument& response) {
 
 void syncTelemetry(float litersDelta, float flowRateLpm) {
   StaticJsonDocument<768> doc;
-  doc["customerId"] = CUSTOMER_ID;
   doc["online"] = WiFi.status() == WL_CONNECTED;
   doc["recordedAt"] = epochMillis();
   doc["month"] = monthKey();
@@ -178,15 +180,17 @@ void pollControlState() {
 }
 
 void connectWifi() {
-  WiFi.mode(WIFI_STA);
-  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+  WiFiManager wm;
+  wm.setConfigPortalTimeout(180);
+  wm.setConnectTimeout(30);
 
-  Serial.print("Connecting WiFi");
-  while (WiFi.status() != WL_CONNECTED) {
-    delay(500);
-    Serial.print(".");
+  Serial.println("Connecting WiFi or starting config portal...");
+  if (!wm.autoConnect("IVOMO-Setup")) {
+    Serial.println("Failed to connect and config portal timed out. Rebooting...");
+    delay(3000);
+    ESP.restart();
   }
-  Serial.println("\nWiFi connected");
+  Serial.println("WiFi connected: " + WiFi.SSID());
 }
 
 void setup() {

@@ -1,10 +1,11 @@
 const express = require('express');
+const { requireCustomerOrAdmin, requireAdmin } = require('../middleware/auth');
 
 module.exports = (pool) => {
   const router = express.Router();
 
   // Get notifications
-  router.get('/:customerId', async (req, res) => {
+  router.get('/:customerId', requireCustomerOrAdmin, async (req, res) => {
     try {
       const { customerId } = req.params;
       const result = await pool.query(
@@ -29,7 +30,7 @@ module.exports = (pool) => {
   });
 
   // Mark notification as read
-  router.put('/:customerId/:notificationId/read', async (req, res) => {
+  router.put('/:customerId/:notificationId/read', requireCustomerOrAdmin, async (req, res) => {
     try {
       const { customerId, notificationId } = req.params;
       const result = await pool.query(
@@ -49,7 +50,7 @@ module.exports = (pool) => {
   });
 
   // Mark all notifications as read
-  router.put('/:customerId/read-all', async (req, res) => {
+  router.put('/:customerId/read-all', requireCustomerOrAdmin, async (req, res) => {
     try {
       const { customerId } = req.params;
       await pool.query(
@@ -65,7 +66,7 @@ module.exports = (pool) => {
   });
 
   // Get unread count
-  router.get('/:customerId/unread-count', async (req, res) => {
+  router.get('/:customerId/unread-count', requireCustomerOrAdmin, async (req, res) => {
     try {
       const { customerId } = req.params;
       const result = await pool.query(
@@ -109,7 +110,7 @@ module.exports = (pool) => {
   });
 
   // Delete a single notification
-  router.delete('/:customerId/:notificationId', async (req, res) => {
+  router.delete('/:customerId/:notificationId', requireCustomerOrAdmin, async (req, res) => {
     try {
       const { customerId, notificationId } = req.params;
       const result = await pool.query(
@@ -129,7 +130,7 @@ module.exports = (pool) => {
   });
 
   // Delete all notifications for a customer
-  router.delete('/:customerId', async (req, res) => {
+  router.delete('/:customerId', requireCustomerOrAdmin, async (req, res) => {
     try {
       const { customerId } = req.params;
       const result = await pool.query(

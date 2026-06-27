@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Alert, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
@@ -13,10 +13,12 @@ import type { UserTabParamList } from '../../navigation/types';
 import { getUnreadCount, subscribeToNotifications } from '../../services/notificationService';
 import { subscribeToUser } from '../../services/userService';
 import { getDeviceById } from '../../services/deviceService';
+import { getWaterBalance } from '../../services/prepaidService';
+import { getDailyStats } from '../../services/statisticsService';
 import { borderRadius, colors, spacing, typography } from '../../constants/theme';
-import { formatCurrency, formatLiters, formatMonthKey, getCurrentMonthKey, litersToJerrycans, formatJerrycans } from '../../utils/format';
+import { formatCurrency, formatLiters, formatMonthKey, getCurrentMonthKey, litersToJerrycans, formatJerrycans, safeFormatTime } from '../../utils/format';
 import { buildMonthlyReport } from '../../utils/reports';
-import type { NotificationItem, WaterUser, DeviceStatus } from '../../types';
+import type { NotificationItem, WaterUser, DeviceStatus, UsageStat, WaterBalance } from '../../types';
 
 type Props = {
   navigation: BottomTabNavigationProp<UserTabParamList, 'Home'>;
@@ -29,6 +31,9 @@ export function DashboardScreen({ navigation }: Props) {
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [deviceDetails, setDeviceDetails] = useState<Record<string, DeviceStatus>>({});
   const [refreshing, setRefreshing] = useState(false);
+  const [waterBalance, setWaterBalance] = useState<WaterBalance | null>(null);
+  const [dailyStats, setDailyStats] = useState<UsageStat[]>([]);
+  const prevDispensedLiters = useRef<Record<string, number>>({});
 
   const loadDeviceDetails = async (tapIds: string[]) => {
     const details: Record<string, DeviceStatus> = {};
@@ -51,11 +56,32 @@ export function DashboardScreen({ navigation }: Props) {
       }
     });
     const unsubNotif = subscribeToNotifications(customerId, setNotifications);
+    const balInterval = setInterval(async () => {
+      try { setWaterBalance(await getWaterBalance()); } catch {}
+    }, 15000);
+    const statsInterval = setInterval(async () => {
+      try { setDailyStats(await getDailyStats()); } catch {}
+    }, 30000);
+    void getWaterBalance().then(setWaterBalance).catch(() => {});
+    void getDailyStats().then(setDailyStats).catch(() => {});
     return () => {
       unsubUser();
       unsubNotif();
+      clearInterval(balInterval);
+      clearInterval(statsInterval);
     };
   }, [customerId]);
+
+  useEffect(() => {
+    for (const [id, detail] of Object.entries(deviceDetails)) {
+      const prev = prevDispensedLiters.current[id];
+      const curr = detail.dispensedLiters ?? 0;
+      if (prev !== undefined && curr > prev && curr - prev >= 20) {
+        Alert.alert('Water dispensed', `1 jerrycan (20L) has been fetched from ${detail.tapName || id}.`);
+      }
+      prevDispensedLiters.current[id] = curr;
+    }
+  }, [deviceDetails]);
 
   const onRefresh = useCallback(() => {
     setRefreshing(true);
@@ -72,6 +98,20 @@ export function DashboardScreen({ navigation }: Props) {
     ? `${report.highestDay.day} • ${formatLiters(report.highestDay.liters)}`
     : 'No peak day yet';
   const tapIds = user?.tapIds ?? [];
+  const firstDevice = tapIds.length > 0 ? deviceDetails[tapIds[0]] : null;
+  const cs = firstDevice?.controlState;
+  const realValve = cs?.valveStatus ?? user?.valveStatus;
+  const valveReason = cs?.reason ?? '';
+  const valveClosed = realValve === 'CLOSED' || valveReason === 'payment_required' || valveReason === 'allowance_reached';
+
+  const bonusLiters = waterBalance?.balanceLiters ?? 0;
+  const bonusJerrycans = litersToJerrycans(bonusLiters);
+  const totalPurchased = waterBalance?.totalPurchasedLiters ?? 0;
+  const consumedBonus = Math.max(0, totalPurchased - bonusLiters);
+  const dailyAvg = dailyStats.length > 0
+    ? dailyStats.reduce((s, d) => s + (d.liters || d.totalLiters || 0), 0) / dailyStats.length
+    : (report?.averageLiters ?? 0);
+  const daysRemaining = dailyAvg > 0 ? Math.floor(bonusLiters / dailyAvg) : 0;
 
   return (
     <ScrollView
@@ -173,6 +213,55 @@ export function DashboardScreen({ navigation }: Props) {
           </FadeInView>
         </View>
 
+        {waterBalance && (
+          <FadeInView delay={680}>
+            <Card variant="elevated" style={styles.bonusCard}>
+              <View style={styles.bonusHeader}>
+                <View style={styles.bonusIconWrap}>
+                  <Ionicons name="gift" size={20} color={colors.primary} />
+                </View>
+                <Text style={styles.section}>Water Bonus</Text>
+              </View>
+              <View style={styles.bonusGrid}>
+                <View style={styles.bonusMetric}>
+                  <Text style={styles.bonusValue}>{formatLiters(bonusLiters)}</Text>
+                  <Text style={styles.bonusLabel}>Remaining</Text>
+                </View>
+                <View style={styles.bonusMetric}>
+                  <Text style={styles.bonusValue}>{formatLiters(consumedBonus)}</Text>
+                  <Text style={styles.bonusLabel}>Consumed</Text>
+                </View>
+                <View style={styles.bonusMetric}>
+                  <Text style={styles.bonusValue}>{formatJerrycans(bonusJerrycans)}</Text>
+                  <Text style={styles.bonusLabel}>Jerrycans left</Text>
+                </View>
+              </View>
+              {dailyAvg > 0 && daysRemaining > 0 && (
+                <View style={styles.bonusPrediction}>
+                  <Ionicons name="analytics" size={16} color={colors.secondary} />
+                  <Text style={styles.bonusPredictionText}>
+                    ~{daysRemaining} day{daysRemaining !== 1 ? 's' : ''} remaining at current usage
+                  </Text>
+                </View>
+              )}
+              {dailyAvg > 0 && daysRemaining <= 0 && bonusLiters > 0 && (
+                <View style={styles.bonusPrediction}>
+                  <Ionicons name="alert-circle" size={16} color={colors.warning} />
+                  <Text style={styles.bonusPredictionText}>
+                    Bonus will run out today at current usage
+                  </Text>
+                </View>
+              )}
+              {bonusLiters > 0 && bonusLiters <= 100 && (
+                <View style={styles.bonusLowWarning}>
+                  <Ionicons name="warning" size={16} color={colors.warning} />
+                  <Text style={styles.bonusLowText}>Low bonus — only {formatJerrycans(bonusJerrycans)} remaining</Text>
+                </View>
+              )}
+            </Card>
+          </FadeInView>
+        )}
+
         <FadeInView delay={700}>
           <Card variant="elevated" style={styles.profileCard}>
             <View style={styles.profileHeader}>
@@ -199,7 +288,7 @@ export function DashboardScreen({ navigation }: Props) {
               </View>
               <View style={styles.profileMetric}>
                 <Text style={styles.profileMetricValue}>
-                  {user?.lastDeviceSyncAt ? new Date(user.lastDeviceSyncAt).toLocaleTimeString() : '--:--'}
+                  {safeFormatTime(user?.lastDeviceSyncAt)}
                 </Text>
                 <Text style={styles.profileMetricLabel}>{t('lastSync')}</Text>
               </View>
@@ -294,7 +383,11 @@ export function DashboardScreen({ navigation }: Props) {
                 <Ionicons name="alert-circle" size={24} color={colors.danger} />
                 <View style={styles.warningText}>
                   <Text style={styles.warningTitle}>Water cut-off warning</Text>
-                  <Text style={styles.warningDesc}>Your valve is {user.valveStatus}. Pay your bill to restore supply.</Text>
+                  <Text style={styles.warningDesc}>
+                    {valveClosed
+                      ? 'Your valve is CLOSED. Pay your bill to restore supply.'
+                      : 'Payment overdue — your supply may be cut off soon. Pay your bill to avoid interruption.'}
+                  </Text>
                 </View>
               </View>
             </Card>
@@ -395,4 +488,15 @@ const styles = StyleSheet.create({
   warningText: { flex: 1, marginLeft: spacing.md },
   warningTitle: { ...typography.bodyBold, color: colors.danger },
   warningDesc: { ...typography.caption, color: colors.danger, marginTop: 2 },
+  bonusCard: { padding: spacing.md },
+  bonusHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.md },
+  bonusIconWrap: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.primaryLight + '20', alignItems: 'center', justifyContent: 'center' },
+  bonusGrid: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.sm },
+  bonusMetric: { flex: 1, backgroundColor: colors.surfaceElevated, borderRadius: borderRadius.md, padding: spacing.sm, alignItems: 'center' },
+  bonusValue: { ...typography.bodyBold, color: colors.text },
+  bonusLabel: { ...typography.small, color: colors.textSecondary, marginTop: 2 },
+  bonusPrediction: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, padding: spacing.sm, borderRadius: borderRadius.md, backgroundColor: colors.secondaryLight + '20', marginTop: spacing.sm },
+  bonusPredictionText: { ...typography.caption, color: colors.text, flex: 1 },
+  bonusLowWarning: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, padding: spacing.sm, borderRadius: borderRadius.md, backgroundColor: colors.warningLight, marginTop: spacing.xs },
+  bonusLowText: { ...typography.caption, color: colors.warning, flex: 1, fontWeight: '600' },
 });

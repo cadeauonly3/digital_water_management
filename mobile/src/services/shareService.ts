@@ -1,4 +1,4 @@
-import type { SharedTap, ShareRequest, WaterShare } from '../types';
+import type { SharedTap, ShareRequest, WaterShare, TapInfo } from '../types';
 import { apiRequest } from './apiClient';
 
 export async function getSentShares(): Promise<WaterShare[]> {
@@ -34,4 +34,22 @@ export async function stopShare(shareId: number): Promise<void> {
 
 export async function getSharedTaps(): Promise<SharedTap[]> {
   return apiRequest<SharedTap[]>('/api/shares/shared-taps');
+}
+
+export async function getTapInfo(tapId: string): Promise<TapInfo> {
+  return apiRequest<TapInfo>(`/api/shares/tap-info/${encodeURIComponent(tapId)}`);
+}
+
+export async function updateShareAllowance(shareId: number, allocatedLiters: number): Promise<void> {
+  await apiRequest(`/api/shares/${shareId}/allowance`, {
+    method: 'PUT',
+    body: JSON.stringify({ allocatedLiters }),
+  });
+}
+
+export async function setSharedTapValve(shareId: number, valveCommand: 'OPEN' | 'CLOSE'): Promise<void> {
+  await apiRequest(`/api/shares/${shareId}/valve`, {
+    method: 'POST',
+    body: JSON.stringify({ valveCommand }),
+  });
 }

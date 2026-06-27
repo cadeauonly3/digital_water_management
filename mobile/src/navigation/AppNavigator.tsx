@@ -17,7 +17,7 @@ import { ShareWaterScreen } from '../screens/user/ShareWaterScreen';
 import { WaterStatisticsScreen } from '../screens/user/WaterStatisticsScreen';
 import { ProfileScreen } from '../screens/user/ProfileScreen';
 import { LanguageSwitcher } from '../components/LanguageSwitcher';
-import { colors, spacing, borderRadius } from '../constants/theme';
+import { colors, borderRadius } from '../constants/theme';
 import type {
   RootStackParamList,
   UserTabParamList,
@@ -69,10 +69,10 @@ function UserTabs() {
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.textSecondary,
         tabBarStyle: {
-          backgroundColor: colors.surface,
-          borderTopWidth: 0,
-          elevation: 8,
-          boxShadow: '0px -2px 12px rgba(13, 148, 136, 0.08)',
+          backgroundColor: '#FFFFFF',
+          borderTopWidth: 1,
+          borderTopColor: '#CCFBF1',
+          elevation: 0,
           height: 60,
           paddingBottom: 8,
           paddingTop: 4,
@@ -155,42 +155,12 @@ export function AppNavigator() {
 }
 
 const styles = StyleSheet.create({
-  loading: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  loadingIcon: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: 'rgba(255,255,255,0.15)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: spacing.lg,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
-  },
-  loader: {
-    marginTop: spacing.md,
-  },
-  loadingText: {
-    color: 'rgba(255,255,255,0.7)',
-    fontSize: 14,
-    marginTop: spacing.sm,
-  },
   profileButton: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     paddingVertical: 8,
     paddingHorizontal: 14,
-    borderRadius: borderRadius.md,
-    backgroundColor: 'rgba(255,255,255,0.15)',
-  },
-  signOutButton: {
-    paddingVertical: 8,
-    paddingHorizontal: 10,
     borderRadius: borderRadius.md,
     backgroundColor: 'rgba(255,255,255,0.15)',
   },

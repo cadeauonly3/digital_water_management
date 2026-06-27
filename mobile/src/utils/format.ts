@@ -7,6 +7,11 @@ export function litersToJerrycans(liters: number, litersPerJerrycan: number = 20
   return Math.round((liters / litersPerJerrycan) * 100) / 100; // Round to 2 decimals
 }
 
+export function jerrycansToLiters(jerrycans: number, litersPerJerrycan: number = 20): number {
+  if (!jerrycans || jerrycans <= 0) return 0;
+  return jerrycans * litersPerJerrycan;
+}
+
 export function formatJerrycans(jerrycans: number): string {
   if (!jerrycans || jerrycans <= 0) return '0 Jerrycans';
   if (jerrycans === 1) return '1 Jerrycan';
@@ -43,4 +48,18 @@ export function getDayKey(date = new Date()): string {
 
 export function generateTransactionId(): string {
   return `TXN-${Date.now()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+}
+
+export function safeFormatTime(value: number | string | Date | null | undefined): string {
+  if (!value) return '-- : --';
+  const date = value instanceof Date ? value : new Date(value);
+  if (isNaN(date.getTime())) return '-- : --';
+  return date.toLocaleTimeString();
+}
+
+export function safeFormatDate(value: number | string | Date | null | undefined): string {
+  if (!value) return '-- : --';
+  const date = value instanceof Date ? value : new Date(value);
+  if (isNaN(date.getTime())) return '-- : --';
+  return date.toLocaleDateString();
 }

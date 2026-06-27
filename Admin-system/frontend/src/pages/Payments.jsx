@@ -16,6 +16,7 @@ export function Payments() {
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [monthFilter, setMonthFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
   const [totalAmount, setTotalAmount] = useState(0);
   const [totalTransactions, setTotalTransactions] = useState(0);
 
@@ -23,6 +24,7 @@ export function Payments() {
     setLoading(true);
     const params = { page, limit: 20 };
     if (monthFilter) params.month = monthFilter;
+    if (statusFilter) params.status = statusFilter;
 
     api.get('/payments', { params })
       .then((res) => {
@@ -137,14 +139,21 @@ export function Payments() {
         </>
       )}
 
-      <div className="flex gap-4">
+      <div className="flex gap-4 flex-wrap">
         <div className="relative flex-1 max-w-xs">
           <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
           <input type="month" value={monthFilter} onChange={e => { setMonthFilter(e.target.value); setPage(1); }}
             className="w-full pl-10 pr-4 py-2.5 bg-white border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-400" />
         </div>
-        {monthFilter && (
-          <button onClick={() => { setMonthFilter(''); setPage(1); }}
+        <select value={statusFilter} onChange={e => { setStatusFilter(e.target.value); setPage(1); }}
+          className="px-4 py-2.5 bg-white border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-400">
+          <option value="">All Statuses</option>
+          <option value="VERIFIED">Verified</option>
+          <option value="PENDING">Pending</option>
+          <option value="FAILED">Failed</option>
+        </select>
+        {(monthFilter || statusFilter) && (
+          <button onClick={() => { setMonthFilter(''); setStatusFilter(''); setPage(1); }}
             className="px-4 py-2.5 text-sm text-gray-500 hover:text-gray-700 bg-gray-50 rounded-xl hover:bg-gray-100">
             Clear
           </button>
@@ -161,14 +170,15 @@ export function Payments() {
                 <th className="text-left px-6 py-4 text-xs font-semibold text-gray-500 uppercase">Month</th>
                 <th className="text-right px-6 py-4 text-xs font-semibold text-gray-500 uppercase">Liters</th>
                 <th className="text-right px-6 py-4 text-xs font-semibold text-gray-500 uppercase">Amount Paid</th>
+                <th className="text-center px-6 py-4 text-xs font-semibold text-gray-500 uppercase">Status</th>
                 <th className="text-right px-6 py-4 text-xs font-semibold text-gray-500 uppercase">Date</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-50">
               {loading ? (
-                <tr><td colSpan="6" className="text-center py-12 text-gray-500">Loading...</td></tr>
-              ) : payments.length === 0 ? (
-                <tr><td colSpan="6" className="text-center py-12 text-gray-500">No payments found</td></tr>
+                <tr><td colSpan="7" className="text-center py-12 text-gray-500">Loading...</td></tr>
+                ) : payments.length === 0 ? (
+                <tr><td colSpan="7" className="text-center py-12 text-gray-500">No payments found</td></tr>
               ) : payments.map((p) => (
                 <tr key={p.id} className="hover:bg-gray-50 transition-colors">
                   <td className="px-6 py-4">
@@ -179,6 +189,16 @@ export function Payments() {
                   <td className="px-6 py-4 text-sm text-gray-600">{p.month}</td>
                   <td className="px-6 py-4 text-sm text-right text-gray-900">{(p.totalLiters / 1000).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} kL</td>
                   <td className="px-6 py-4 text-sm text-right font-medium text-teal-600">FRW {p.amountPaid.toLocaleString()}</td>
+                  <td className="px-6 py-4 text-center">
+                    <span className={`inline-block px-2.5 py-1 rounded-full text-xs font-semibold ${
+                      p.status === 'VERIFIED' ? 'bg-green-100 text-green-700' :
+                      p.status === 'PENDING' ? 'bg-yellow-100 text-yellow-700' :
+                      p.status === 'FAILED' ? 'bg-red-100 text-red-700' :
+                      'bg-gray-100 text-gray-600'
+                    }`}>
+                      {p.status || 'UNKNOWN'}
+                    </span>
+                  </td>
                   <td className="px-6 py-4 text-sm text-right text-gray-500">{new Date(p.paidAt).toLocaleDateString()}</td>
                 </tr>
               ))}

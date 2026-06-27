@@ -1,10 +1,11 @@
 const express = require('express');
+const { requireCustomerOrAdmin } = require('../middleware/auth');
 
 module.exports = (pool) => {
   const router = express.Router();
 
   // Get bills for customer
-  router.get('/:customerId', async (req, res) => {
+  router.get('/:customerId', requireCustomerOrAdmin, async (req, res) => {
     try {
       const { customerId } = req.params;
       const result = await pool.query(
@@ -31,7 +32,7 @@ module.exports = (pool) => {
   });
 
   // Get bill for specific month
-  router.get('/:customerId/:month', async (req, res) => {
+  router.get('/:customerId/:month', requireCustomerOrAdmin, async (req, res) => {
     try {
       const { customerId, month } = req.params;
       const result = await pool.query(

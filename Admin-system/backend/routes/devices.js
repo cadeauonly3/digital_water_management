@@ -1,4 +1,6 @@
 const express = require('express');
+const bcrypt = require('bcryptjs');
+const crypto = require('crypto');
 const { requireAdmin } = require('../middleware/auth');
 
 module.exports = (pool) => {
@@ -82,6 +84,7 @@ module.exports = (pool) => {
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
+
       const { deviceId, tapName } = req.body;
 
       if (!deviceId || !deviceId.trim()) {
@@ -89,6 +92,11 @@ module.exports = (pool) => {
       }
 
       const normalizedId = deviceId.trim().toUpperCase();
+
+      // Generate device API key
+      const apiKey = crypto.randomBytes(32).toString('hex');
+      const apiKeyHash = crypto.createHash('sha256').update(apiKey).digest('hex');
+
       const existing = await client.query('SELECT device_id FROM devices WHERE device_id = $1', [normalizedId]);
 
       if (existing.rows.length > 0) {
@@ -107,8 +115,21 @@ module.exports = (pool) => {
         );
       }
 
+      // Store API key hash
+      await client.query(
+        `INSERT INTO device_auth_users (device_id, auth_token)
+         VALUES ($1, $2)
+         ON CONFLICT (device_id) DO UPDATE SET auth_token = EXCLUDED.auth_token`,
+        [normalizedId, apiKeyHash]
+      );
+
       await client.query('COMMIT');
-      res.status(201).json({ message: 'Device registered successfully', deviceId: normalizedId });
+      res.status(201).json({
+        message: 'Device registered successfully',
+        deviceId: normalizedId,
+        apiKey,
+        warning: 'Save this API key - it will not be shown again',
+      });
     } catch (error) {
       await client.query('ROLLBACK');
       console.error('Device create error:', error);
@@ -123,11 +144,13 @@ module.exports = (pool) => {
       const { deviceId } = req.params;
       const { tapName, allowedLiters, autoCloseEnabled, personalPin } = req.body;
 
-      if (personalPin !== undefined && personalPin !== null) {
+      let pinHash = undefined;
+      if (personalPin !== undefined) {
         const normalizedPin = String(personalPin).trim();
         if (normalizedPin && !/^\d{4,10}$/.test(normalizedPin)) {
           return res.status(400).json({ error: 'Personal PIN must be 4 to 10 digits' });
         }
+        pinHash = normalizedPin ? await bcrypt.hash(normalizedPin, 10) : null;
       }
 
       const result = await pool.query(
@@ -135,19 +158,17 @@ module.exports = (pool) => {
           tap_name = COALESCE($1, tap_name),
           allowed_liters = CASE WHEN $2::text IS NOT NULL THEN $2::decimal ELSE allowed_liters END,
           auto_close_enabled = COALESCE($3, auto_close_enabled),
-          personal_pin = CASE
-            WHEN $4::text IS NULL THEN personal_pin
-            WHEN trim($4::text) = '' THEN NULL
-            ELSE trim($4::text)
-          END,
+          personal_pin = CASE WHEN $6::text IS NOT NULL THEN $6 WHEN $6 IS NULL AND $7 THEN NULL ELSE personal_pin END,
           updated_at = CURRENT_TIMESTAMP
          WHERE device_id = $5 RETURNING *`,
         [
           tapName?.trim() || null,
           allowedLiters !== undefined && allowedLiters !== null ? allowedLiters : null,
           typeof autoCloseEnabled === 'boolean' ? autoCloseEnabled : null,
-          personalPin?.trim() || null,
+          null,
           deviceId,
+          pinHash !== undefined ? pinHash : '__NO_CHANGE__',
+          personalPin !== undefined,
         ]
       );
 
@@ -228,7 +249,7 @@ module.exports = (pool) => {
         autoCloseEnabled: d.auto_close_enabled,
         manualClosed: d.manual_closed,
         adminRegistered: d.admin_registered,
-        personalPin: d.personal_pin || '',
+        personalPin: '',
         pinProtected: !!d.personal_pin,
         customerName: d.customer_name,
         customerEmail: d.customer_email,
@@ -433,7 +454,8 @@ module.exports = (pool) => {
             await client.query('ROLLBACK');
             return res.status(400).json({ error: 'This tap has a PIN. Enter the tap PIN to close it.' });
           }
-          if (String(pin).trim() !== String(device.personal_pin).trim()) {
+          const pinMatch = await bcrypt.compare(String(pin).trim(), String(device.personal_pin).trim());
+          if (!pinMatch) {
             await client.query('ROLLBACK');
             return res.status(403).json({ error: 'Incorrect tap PIN. Cannot close the tap.' });
           }

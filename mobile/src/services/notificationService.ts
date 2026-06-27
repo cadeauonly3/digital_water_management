@@ -26,7 +26,7 @@ export function subscribeToNotifications(
   customerId: string,
   callback: (items: NotificationItem[]) => void
 ): () => void {
-  return poll(() => apiRequest<NotificationItem[]>(`/api/notifications/${customerId}`), callback);
+  return poll(() => apiRequest<NotificationItem[]>(`/api/notifications/${customerId}`), callback, 10000);
 }
 
 export async function markNotificationRead(customerId: string, notificationId: string): Promise<void> {

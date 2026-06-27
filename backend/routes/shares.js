@@ -408,5 +408,105 @@ module.exports = (pool) => {
     }
   });
 
+  // Get tap info by device ID (for lookup before sharing)
+  router.get('/tap-info/:tapId', requireAuth, async (req, res) => {
+    try {
+      const { tapId } = req.params;
+      const normalizedId = tapId.trim().toUpperCase();
+
+      const result = await pool.query(
+        `SELECT d.device_id, d.tap_name, d.customer_id, d.online, d.dispensed_liters,
+                d.current_valve_state, u.name AS owner_name
+         FROM devices d
+         LEFT JOIN users u ON u.customer_id = d.customer_id
+         WHERE d.device_id = $1`,
+        [normalizedId]
+      );
+
+      if (result.rows.length === 0) {
+        return res.status(404).json({ error: 'Tap not found' });
+      }
+
+      const row = result.rows[0];
+      res.json({
+        deviceId: row.device_id,
+        deviceName: row.tap_name || row.device_id,
+        ownerName: row.owner_name || 'Unknown',
+        ownerCustomerId: row.customer_id,
+        balance: parseFloat(row.dispensed_liters || 0),
+        online: row.online,
+        dispensedLiters: row.dispensed_liters ? parseFloat(row.dispensed_liters) : undefined,
+        currentValveState: row.current_valve_state || undefined,
+      });
+    } catch (error) {
+      console.error('Error fetching tap info:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Update share allowance (allocated liters)
+  router.put('/:id/allowance', requireAuth, async (req, res) => {
+    try {
+      const shareId = parseInt(req.params.id);
+      const customerId = req.auth.customerId;
+      const { allocatedLiters } = req.body;
+
+      if (allocatedLiters === undefined || allocatedLiters < 0) {
+        return res.status(400).json({ error: 'Valid allocatedLiters is required' });
+      }
+
+      const result = await pool.query(
+        `UPDATE water_shares SET allocated_liters = $1, updated_at = CURRENT_TIMESTAMP
+         WHERE id = $2 AND (from_customer_id = $3 OR to_customer_id = $3)
+         RETURNING id, allocated_liters`,
+        [allocatedLiters, shareId, customerId]
+      );
+
+      if (result.rows.length === 0) {
+        return res.status(404).json({ error: 'Share not found' });
+      }
+
+      res.json({ message: 'Allowance updated', allocatedLiters: parseFloat(result.rows[0].allocated_liters) });
+    } catch (error) {
+      console.error('Error updating allowance:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Control valve for a shared tap
+  router.post('/:id/valve', requireAuth, async (req, res) => {
+    try {
+      const shareId = parseInt(req.params.id);
+      const customerId = req.auth.customerId;
+      const { valveCommand } = req.body;
+
+      if (!valveCommand || !['OPEN', 'CLOSE'].includes(valveCommand)) {
+        return res.status(400).json({ error: 'valveCommand must be OPEN or CLOSE' });
+      }
+
+      const shareResult = await pool.query(
+        `SELECT ws.to_device_id, ws.status FROM water_shares ws
+         WHERE ws.id = $1 AND ws.to_customer_id = $2 AND ws.status = 'active'`,
+        [shareId, customerId]
+      );
+
+      if (shareResult.rows.length === 0) {
+        return res.status(404).json({ error: 'Active share not found for this device' });
+      }
+
+      const deviceId = shareResult.rows[0].to_device_id;
+
+      await pool.query(
+        `UPDATE devices SET current_valve_state = $1, updated_at = CURRENT_TIMESTAMP WHERE device_id = $2`,
+        [valveCommand, deviceId]
+      );
+
+      res.json({ message: `Valve ${valveCommand.toLowerCase()}ed`, deviceId, valveState: valveCommand });
+    } catch (error) {
+      console.error('Error controlling valve:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   return router;
 };

@@ -6,17 +6,23 @@ module.exports = (pool) => {
 
   router.get('/', requireAdmin, async (req, res) => {
     try {
-      const { page = 1, limit = 20, month, customerId } = req.query;
+      const { page = 1, limit = 20, month, customerId, status } = req.query;
       const offset = (parseInt(page) - 1) * parseInt(limit);
 
       let query = `
         SELECT p.*, u.name as customer_name, u.location
         FROM payments p
         JOIN users u ON u.customer_id = p.customer_id
-        WHERE p.status = 'VERIFIED'
+        WHERE 1=1
       `;
       const params = [];
       let paramCount = 0;
+
+      if (status) {
+        paramCount++;
+        query += ` AND p.status = $${paramCount}`;
+        params.push(status.toUpperCase());
+      }
 
       if (month) {
         paramCount++;
@@ -47,9 +53,11 @@ module.exports = (pool) => {
       const result = await pool.query(query, params);
 
       const totals = await pool.query(`
-        SELECT COALESCE(SUM(amount_paid), 0) as total_amount,
+        SELECT
+          COALESCE(SUM(amount_paid) FILTER (WHERE status = 'VERIFIED'), 0) as total_amount,
+          COUNT(*) FILTER (WHERE status = 'VERIFIED') as verified_transactions,
           COUNT(*) as total_transactions
-        FROM payments WHERE status = 'VERIFIED'
+        FROM payments
       `);
 
       res.json({
@@ -68,7 +76,8 @@ module.exports = (pool) => {
         })),
         total: parseInt(countResult.rows[0].count),
         totalAmount: parseFloat(totals.rows[0].total_amount),
-        totalTransactions: parseInt(totals.rows[0].total_transactions),
+        totalTransactions: parseInt(totals.rows[0].verified_transactions),
+        totalAllTransactions: parseInt(totals.rows[0].total_transactions),
         page: parseInt(page),
         totalPages: Math.ceil(parseInt(countResult.rows[0].count) / parseInt(limit)),
       });

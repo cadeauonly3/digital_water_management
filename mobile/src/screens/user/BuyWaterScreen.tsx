@@ -13,7 +13,7 @@ import { getPrepaidPrice, getWaterBalance, getPurchaseHistory, purchaseWater } f
 import { getDeviceById } from '../../services/deviceService';
 import { getUserByCustomerId } from '../../services/userService';
 import { colors, spacing, typography, borderRadius } from '../../constants/theme';
-import { formatLiters, formatCurrency, formatRate } from '../../utils/format';
+import { formatLiters, formatCurrency, formatRate, safeFormatDate } from '../../utils/format';
 import type { DeviceStatus, WaterBalance, WaterPurchase } from '../../types';
 import type { UserTabParamList } from '../../navigation/types';
 
@@ -376,7 +376,7 @@ export function BuyWaterScreen() {
                     </LinearGradient>
                     <View style={styles.purchaseInfo}>
                       <Text style={styles.purchaseLiters}>{formatLiters(p.liters)}</Text>
-                      <Text style={styles.purchaseDate}>{new Date(p.createdAt).toLocaleDateString()}</Text>
+                      <Text style={styles.purchaseDate}>{safeFormatDate(p.createdAt)}</Text>
                     </View>
                     <Text style={styles.purchaseAmount}>{formatCurrency(p.amount)}</Text>
                   </View>

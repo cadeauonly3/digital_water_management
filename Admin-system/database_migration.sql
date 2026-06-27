@@ -31,7 +31,8 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS sector_id INTEGER REFERENCES sectors(
 CREATE INDEX IF NOT EXISTS idx_users_sector_id ON users(sector_id);
 
 ALTER TABLE devices ADD COLUMN IF NOT EXISTS admin_registered BOOLEAN DEFAULT FALSE;
-ALTER TABLE devices ADD COLUMN IF NOT EXISTS personal_pin VARCHAR(10);
+ALTER TABLE devices ADD COLUMN IF NOT EXISTS personal_pin VARCHAR(255);
+ALTER TABLE devices ALTER COLUMN personal_pin TYPE VARCHAR(255);
 CREATE INDEX IF NOT EXISTS idx_devices_admin_registered ON devices(admin_registered);
 
 COMMIT;

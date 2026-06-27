@@ -4,6 +4,11 @@ import { apiRequest } from './apiClient';
 function poll<T>(load: () => Promise<T>, callback: (value: T) => void, intervalMs = 5000): () => void {
   let active = true;
 
+  const isAuthError = (error: unknown) => {
+    const msg = error instanceof Error ? error.message : '';
+    return msg.includes('token') || msg.includes('401') || msg.includes('403') || msg.includes('Unauthorized');
+  };
+
   const tick = async (backoff = 0) => {
     if (!active) return;
     try {
@@ -11,8 +16,11 @@ function poll<T>(load: () => Promise<T>, callback: (value: T) => void, intervalM
       if (active) callback(value);
       if (backoff > 0) { intervalMs = 5000; }
     } catch (error) {
+      if (isAuthError(error)) {
+        active = false;
+        return;
+      }
       const next = backoff < 60000 ? (backoff || 5000) * 2 : 60000;
-      console.warn('Polling error, retrying in', next, 'ms');
       setTimeout(() => { if (active) void tick(next); }, next);
       return;
     }
@@ -144,11 +152,6 @@ export async function updateWaterTapProfile(
   });
 }
 
-export async function isAdmin(uid: string): Promise<boolean> {
-  const user = await getUserByUid(uid);
-  return !!user && false;
-}
-
 export const userService = {
   getUserProfile,
   updateUserProfile,
@@ -165,5 +168,4 @@ export const userService = {
   updatePricePerLiter,
   setValveStatus,
   setPaymentStatus,
-  isAdmin,
 };

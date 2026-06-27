@@ -116,6 +116,7 @@ export function NotificationsScreen() {
       await declineShare(shareId);
       await markNotificationRead(customerId, item.id);
       setItems((prev) => prev.filter((n) => n.id !== item.id));
+      Alert.alert(t('success'), t('shareDeclinedNotification'));
     } catch (error) {
       Alert.alert(t('error'), error instanceof Error ? error.message : t('error'));
     } finally {

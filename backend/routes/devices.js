@@ -1,8 +1,52 @@
 const express = require('express');
+const bcrypt = require('bcryptjs');
+const crypto = require('crypto');
 const { requireAdmin, requireAuth } = require('../middleware/auth');
 
 module.exports = (pool) => {
   const router = express.Router();
+
+  async function getOrCreateDeviceAuth(deviceId, db = pool) {
+    const existing = await db.query(
+      'SELECT auth_token FROM device_auth_users WHERE device_id = $1',
+      [deviceId]
+    );
+    if (existing.rows.length > 0) {
+      return existing.rows[0].auth_token;
+    }
+    const token = crypto.randomBytes(32).toString('hex');
+    const hash = crypto.createHash('sha256').update(token).digest('hex');
+    await db.query(
+      'INSERT INTO device_auth_users (device_id, auth_token) VALUES ($1, $2) ON CONFLICT (device_id) DO UPDATE SET auth_token = EXCLUDED.auth_token',
+      [deviceId, hash]
+    );
+    return token;
+  }
+
+  async function requireDeviceAuth(req, res, next) {
+    const deviceId = req.params.deviceId;
+    const apiKey = req.headers['x-api-key'];
+    if (!deviceId || !apiKey) {
+      return res.status(401).json({ error: 'Device authentication required' });
+    }
+    try {
+      const result = await pool.query(
+        'SELECT auth_token FROM device_auth_users WHERE device_id = $1',
+        [deviceId]
+      );
+      if (result.rows.length === 0) {
+        return res.status(401).json({ error: 'Device not registered' });
+      }
+      const hash = crypto.createHash('sha256').update(apiKey.trim()).digest('hex');
+      if (hash !== result.rows[0].auth_token) {
+        return res.status(401).json({ error: 'Invalid device API key' });
+      }
+      next();
+    } catch (error) {
+      console.error('Device auth error:', error);
+      res.status(500).json({ error: 'Internal server error' });
+    }
+  }
 
   async function getAuthorizedDevice(req, deviceId, db = pool) {
     const result = await db.query('SELECT device_id, customer_id FROM devices WHERE device_id = $1', [deviceId]);
@@ -148,7 +192,13 @@ module.exports = (pool) => {
   }
 
   async function getDeviceSnapshot(deviceId) {
-    const deviceResult = await pool.query('SELECT * FROM devices WHERE device_id = $1', [deviceId]);
+    const deviceResult = await pool.query(
+      `SELECT d.*, u.name AS customer_name
+       FROM devices d
+       LEFT JOIN users u ON u.customer_id = d.customer_id
+       WHERE d.device_id = $1`,
+      [deviceId]
+    );
     if (deviceResult.rows.length === 0) return null;
 
     const row = deviceResult.rows[0];
@@ -170,6 +220,7 @@ module.exports = (pool) => {
     return {
       deviceId: row.device_id,
       customerId: row.customer_id,
+      customerName: row.customer_name || row.customer_id,
       tapName: row.tap_name || row.device_id,
       online: row.online,
       lastSeen: row.last_seen,
@@ -288,13 +339,24 @@ module.exports = (pool) => {
         allowedLiters,
         autoCloseEnabled,
         resetUsage,
+        personalPin,
       } = req.body;
+
+      let pinHash = undefined;
+      if (personalPin !== undefined) {
+        const pin = String(personalPin).trim();
+        if (pin && !/^\d{4,10}$/.test(pin)) {
+          return res.status(400).json({ error: 'PIN must be 4 to 10 digits' });
+        }
+        pinHash = pin ? await bcrypt.hash(pin, 10) : null;
+      }
 
       const result = await pool.query(
         `UPDATE devices
          SET tap_name = COALESCE($1, tap_name),
              allowed_liters = $2,
              auto_close_enabled = COALESCE($3, auto_close_enabled),
+             personal_pin = CASE WHEN $6::text IS NOT NULL THEN $6 WHEN $6 IS NULL AND $7 THEN NULL ELSE personal_pin END,
              dispensed_liters = CASE WHEN $4 THEN 0 ELSE dispensed_liters END,
              dispensed_cost = CASE WHEN $4 THEN 0 ELSE dispensed_cost END,
              last_notified_jerrycans = CASE WHEN $4 THEN 0 ELSE last_notified_jerrycans END,
@@ -307,6 +369,8 @@ module.exports = (pool) => {
           typeof autoCloseEnabled === 'boolean' ? autoCloseEnabled : null,
           !!resetUsage,
           deviceId,
+          pinHash !== undefined ? pinHash : '__NO_CHANGE__',
+          personalPin !== undefined,
         ]
       );
 
@@ -338,7 +402,7 @@ module.exports = (pool) => {
         const desiredValve = payload?.valveCommand === 'OPEN' ? 'OPEN' : 'CLOSE';
         const manualClosed = desiredValve === 'CLOSE';
 
-        // If user is trying to OPEN a tap that was manually closed by admin, require PIN (only for device owner, not shared users)
+        // If user is trying to OPEN a tap that was manually closed by admin, require PIN
         if (desiredValve === 'OPEN') {
           const deviceCheck = await pool.query(
             'SELECT customer_id, manual_closed, personal_pin FROM devices WHERE device_id = $1',
@@ -347,9 +411,12 @@ module.exports = (pool) => {
           const isOwner = deviceCheck.rows.length > 0 && deviceCheck.rows[0].customer_id === req.auth?.customerId;
           if (isOwner && deviceCheck.rows[0].manual_closed && deviceCheck.rows[0].personal_pin) {
             const userPin = String(payload?.pin || '').trim();
-            const devicePin = String(deviceCheck.rows[0].personal_pin).trim();
-            if (!userPin || userPin !== devicePin) {
+            if (!userPin) {
               return res.status(403).json({ error: 'This tap was closed by administration. Enter the correct tap PIN to open it.' });
+            }
+            const pinMatch = await bcrypt.compare(userPin, deviceCheck.rows[0].personal_pin);
+            if (!pinMatch) {
+              return res.status(403).json({ error: 'Incorrect tap PIN' });
             }
           }
         }
@@ -404,7 +471,7 @@ module.exports = (pool) => {
     }
   });
 
-  router.post('/:deviceId/commands/:commandId/ack', async (req, res) => {
+  router.post('/:deviceId/commands/:commandId/ack', requireDeviceAuth, async (req, res) => {
     try {
       const { deviceId, commandId } = req.params;
       const { status, responsePayload } = req.body;
@@ -506,7 +573,7 @@ module.exports = (pool) => {
     }
   });
 
-  router.post('/:deviceId/telemetry', async (req, res) => {
+  router.post('/:deviceId/telemetry', requireDeviceAuth, async (req, res) => {
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
@@ -592,21 +659,38 @@ module.exports = (pool) => {
       );
 
       if (customerId) {
+        // Determine who gets billed for this device's usage (checks active shares)
+        let billingCustomerId = customerId;
+
+        // Always update device owner's online status
         await client.query(
           `UPDATE users
            SET device_online = COALESCE($1, device_online),
                last_device_sync_at = $2,
-               balance = $3,
-               monthly_bill = $3,
                updated_at = CURRENT_TIMESTAMP
-           WHERE customer_id = $4`,
-          [typeof online === 'boolean' ? online : true, now, nextDispensedCost, customerId]
+           WHERE customer_id = $3`,
+          [typeof online === 'boolean' ? online : true, now, customerId]
         );
 
         if (litersDeltaValue > 0) {
+          // Check if device has an active water share for billing
+          const shareResult = await client.query(
+            `SELECT from_customer_id FROM water_shares
+             WHERE to_device_id = $1 AND status = 'active'
+             LIMIT 1`,
+            [normalizedDeviceId]
+          );
+          if (shareResult.rows.length > 0) {
+            const fromCustomerId = shareResult.rows[0].from_customer_id;
+            if (fromCustomerId !== customerId) {
+              billingCustomerId = fromCustomerId;
+            }
+          }
+
+          // Record daily usage under billing customer
           const usageResult = await client.query(
             'SELECT liters FROM monthly_usage WHERE customer_id = $1 AND month = $2 AND day = $3',
-            [customerId, monthValue, dayValue]
+            [billingCustomerId, monthValue, dayValue]
           );
           const currentLiters = Number(usageResult.rows[0]?.liters || 0);
           const newDayLiters = currentLiters + litersDeltaValue;
@@ -616,17 +700,32 @@ module.exports = (pool) => {
              VALUES ($1, $2, $3, $4)
              ON CONFLICT (customer_id, month, day)
              DO UPDATE SET liters = EXCLUDED.liters, updated_at = CURRENT_TIMESTAMP`,
-            [customerId, monthValue, dayValue, newDayLiters]
+            [billingCustomerId, monthValue, dayValue, newDayLiters]
           );
 
           const totalResult = await client.query(
             'SELECT COALESCE(SUM(liters), 0) AS total FROM monthly_usage WHERE customer_id = $1 AND month = $2',
-            [customerId, monthValue]
+            [billingCustomerId, monthValue]
           );
           const totalLiters = Number(totalResult.rows[0].total || 0);
+
+          // Calculate cost delta and update billing customer's balance
+          const userResult = await client.query(
+            'SELECT price_per_liter, balance FROM users WHERE customer_id = $1',
+            [billingCustomerId]
+          );
+          const pricePerLiter = Number(userResult.rows[0]?.price_per_liter || 2.5);
+          const currentBalance = Number(userResult.rows[0]?.balance || 0);
+          const costDelta = litersDeltaValue * pricePerLiter;
+
           await client.query(
-            'UPDATE users SET total_liters = $1, updated_at = CURRENT_TIMESTAMP WHERE customer_id = $2',
-            [totalLiters, customerId]
+            `UPDATE users
+             SET total_liters = $1,
+                 balance = $2,
+                 monthly_bill = $2,
+                 updated_at = CURRENT_TIMESTAMP
+             WHERE customer_id = $3`,
+            [totalLiters, currentBalance + costDelta, billingCustomerId]
           );
         }
 
@@ -644,6 +743,17 @@ module.exports = (pool) => {
             `${device.tap_name || normalizedDeviceId} (${normalizedDeviceId}) usage update`,
             `${currentJerrycans} jerrycan(s) fetched from ${device.tap_name || normalizedDeviceId} (${normalizedDeviceId}). Current cost: ${Math.round(nextDispensedCost)} FRW.`
           );
+
+          // Also notify source user if water is being used from a shared device
+          if (billingCustomerId && billingCustomerId !== customerId) {
+            await createNotification(
+              client,
+              billingCustomerId,
+              'share_usage',
+              `Water used from shared tap`,
+              `${currentJerrycans} jerrycan(s) used from ${device.tap_name || normalizedDeviceId} (${normalizedDeviceId}). Charged to your account.`
+            );
+          }
         }
       }
 
@@ -729,7 +839,8 @@ module.exports = (pool) => {
         return res.json({ verified: true, message: 'No PIN set on this tap' });
       }
 
-      if (device.personal_pin !== pin.trim()) {
+      const pinMatch = await bcrypt.compare(pin.trim(), device.personal_pin);
+      if (!pinMatch) {
         return res.status(403).json({ verified: false, error: 'Incorrect PIN' });
       }
 

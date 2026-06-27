@@ -27,6 +27,51 @@ module.exports = (pool) => {
     }
   };
 
+  // GET / - List all users (with optional search)
+  router.get('/', verifyAdminToken, async (req, res) => {
+    try {
+      const { q } = req.query;
+
+      let queryStr = `
+        SELECT 
+          u.customer_id as "customerId",
+          u.name,
+          u.email,
+          u.phone,
+          u.location,
+          u.total_liters as "totalLiters",
+          COUNT(d.device_id) as "assignedTaps"
+        FROM users u
+        LEFT JOIN devices d ON u.customer_id = d.customer_id AND d.customer_id IS NOT NULL
+      `;
+      const params = [];
+
+      if (q && q.trim()) {
+        const searchTerm = `%${q.trim()}%`;
+        queryStr += `
+          WHERE 
+            u.name ILIKE $1 OR 
+            u.email ILIKE $1 OR 
+            u.phone ILIKE $1 OR
+            u.customer_id ILIKE $1
+        `;
+        params.push(searchTerm);
+      }
+
+      queryStr += `
+        GROUP BY u.customer_id, u.name, u.email, u.phone, u.location, u.total_liters
+        ORDER BY u.name ASC
+        LIMIT 100
+      `;
+
+      const result = await pool.query(queryStr, params);
+      res.json({ users: result.rows });
+    } catch (error) {
+      console.error('User list error:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   // GET /search?q= - Search for users by name, email, phone, or customerId
   router.get('/search', verifyAdminToken, async (req, res) => {
     try {
@@ -125,25 +170,24 @@ module.exports = (pool) => {
 
       user.taps = tapsResult.rows;
 
-      // Fetch monthly usage
-      const currentMonth = new Date().toISOString().slice(0, 7); // YYYY-MM format
+      // Fetch monthly usage from monthly_usage table
+      const currentMonth = new Date().toISOString().slice(0, 7);
       const monthlyResult = await pool.query(
         `SELECT 
-          COALESCE(SUM(CAST(sensor_payload->>'liters' AS DECIMAL)), 0) as "monthlyUsage"
-        FROM devices d
-        WHERE d.customer_id = $1
-          AND d.sensor_payload->>'timestamp' LIKE $2`,
-        [customerId, currentMonth + '%']
+          COALESCE(SUM(liters), 0) as "monthlyUsage"
+        FROM monthly_usage
+        WHERE customer_id = $1 AND month = $2`,
+        [customerId, currentMonth]
       );
 
-      user.monthlyUsage = parseInt(monthlyResult.rows[0]?.monthlyUsage || 0);
+      user.monthlyUsage = parseFloat(monthlyResult.rows[0]?.monthlyUsage || 0);
       user.estimatedBill = user.monthlyUsage * user.pricePerLiter / 1000;
 
       // Fetch recent payment history
       const paymentsResult = await pool.query(
         `SELECT 
           id,
-          amount,
+          amount_paid as "amount",
           paid_at as "paidAt"
         FROM payments
         WHERE customer_id = $1
@@ -157,6 +201,55 @@ module.exports = (pool) => {
       res.json({ user });
     } catch (error) {
       console.error('User detail fetch error:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // DELETE /:customerId - Delete user and unassign their devices
+  router.delete('/:customerId', verifyAdminToken, async (req, res) => {
+    const client = await pool.connect();
+    let didRelease = false;
+    const release = () => { if (!didRelease) { didRelease = true; client.release(); } };
+    try {
+      const { customerId } = req.params;
+
+      const userCheck = await client.query('SELECT customer_id FROM users WHERE customer_id = $1', [customerId]);
+      if (userCheck.rows.length === 0) {
+        release();
+        return res.status(404).json({ error: 'User not found' });
+      }
+
+      await client.query('BEGIN');
+
+      await client.query(
+        `UPDATE devices SET customer_id = NULL, tap_name = NULL, personal_pin = NULL,
+         dispensed_liters = 0, dispensed_cost = 0, current_valve_state = 'CLOSED'
+         WHERE customer_id = $1`,
+        [customerId]
+      );
+
+      await client.query('DELETE FROM device_telemetry WHERE customer_id = $1', [customerId]);
+      await client.query('DELETE FROM device_commands WHERE customer_id = $1', [customerId]);
+      await client.query('DELETE FROM monthly_usage WHERE customer_id = $1', [customerId]);
+      await client.query('DELETE FROM bills WHERE customer_id = $1', [customerId]);
+      await client.query('DELETE FROM payments WHERE customer_id = $1', [customerId]);
+      await client.query('DELETE FROM notifications WHERE customer_id = $1', [customerId]);
+      await client.query('DELETE FROM water_balance WHERE customer_id = $1', [customerId]);
+      await client.query('DELETE FROM water_purchases WHERE customer_id = $1', [customerId]);
+
+      // Delete water shares where this user is the sharer or the share recipient
+      await client.query('DELETE FROM shared_device_access WHERE customer_id = $1', [customerId]);
+      await client.query('DELETE FROM water_shares WHERE from_customer_id = $1 OR to_customer_id = $1', [customerId]);
+      await client.query('DELETE FROM auth_users WHERE customer_id = $1', [customerId]);
+      await client.query('DELETE FROM users WHERE customer_id = $1', [customerId]);
+
+      await client.query('COMMIT');
+      release();
+      res.json({ message: 'User deleted successfully' });
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => {});
+      release();
+      console.error('User delete error:', error);
       res.status(500).json({ error: error.message });
     }
   });

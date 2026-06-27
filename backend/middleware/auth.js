@@ -1,6 +1,12 @@
 const jwt = require('jsonwebtoken');
 
-const JWT_SECRET = process.env.JWT_SECRET || 'your-secret-key-change-in-production';
+const JWT_SECRET = process.env.JWT_SECRET;
+if (!JWT_SECRET) {
+  console.error('CRITICAL: JWT_SECRET not set in environment variables');
+  process.exit(1);
+}
+
+const JWT_VERIFY_OPTIONS = { algorithms: ['HS256'] };
 
 function getToken(req) {
   const authHeader = req.headers.authorization || '';
@@ -15,7 +21,7 @@ function requireAuth(req, res, next) {
   }
 
   try {
-    req.auth = jwt.verify(token, JWT_SECRET);
+    req.auth = jwt.verify(token, JWT_SECRET, JWT_VERIFY_OPTIONS);
     return next();
   } catch (error) {
     return res.status(401).json({ error: 'Invalid or expired token' });
@@ -49,4 +55,6 @@ module.exports = {
   requireAuth,
   requireAdmin,
   requireCustomerOrAdmin,
+  JWT_SECRET,
+  JWT_VERIFY_OPTIONS,
 };

@@ -1,11 +1,18 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
+const crypto = require('crypto');
 const { registerWaterUser } = require('../lib/registerUser');
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 module.exports = (pool) => {
   const router = express.Router();
-  const JWT_SECRET = process.env.JWT_SECRET || 'your-secret-key-change-in-production';
+  const JWT_SECRET = process.env.JWT_SECRET;
+  if (!JWT_SECRET) {
+    console.error('CRITICAL: JWT_SECRET not set in environment variables');
+    process.exit(1);
+  }
 
   async function passwordMatches(password, passwordHash) {
     if (!passwordHash) return false;
@@ -26,7 +33,7 @@ module.exports = (pool) => {
         customerId: authUser.customer_id,
       },
       JWT_SECRET,
-      { expiresIn: '7d' }
+      { algorithm: 'HS256', expiresIn: '1d' }
     );
   }
 
@@ -126,6 +133,9 @@ module.exports = (pool) => {
       if (!email || !password) {
         return res.status(400).json({ error: 'Email and password are required' });
       }
+      if (!EMAIL_REGEX.test(email.trim())) {
+        return res.status(400).json({ error: 'Invalid email format' });
+      }
 
       const result = await pool.query('SELECT * FROM auth_users WHERE email = $1', [email.trim().toLowerCase()]);
       const authUser = result.rows[0];
@@ -155,13 +165,19 @@ module.exports = (pool) => {
       if (!email || !password) {
         return res.status(400).json({ error: 'Email and password are required' });
       }
+      if (!EMAIL_REGEX.test(email.trim())) {
+        return res.status(400).json({ error: 'Invalid email format' });
+      }
+      if (password.length < 6) {
+        return res.status(400).json({ error: 'Password must be at least 6 characters' });
+      }
 
       const existing = await client.query('SELECT id FROM auth_users WHERE email = $1', [email.trim().toLowerCase()]);
       if (existing.rows.length > 0) {
         return res.status(409).json({ error: 'An account with that email already exists' });
       }
 
-      const authUserId = `auth-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      const authUserId = `auth-${Date.now()}-${crypto.randomBytes(6).toString('hex')}`;
       const passwordHash = await bcrypt.hash(password, 10);
       const normalizedRole = role === 'admin' ? 'admin' : 'user';
       let customerId = null;

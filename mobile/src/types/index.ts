@@ -86,6 +86,7 @@ export interface MonthlyReport {
 export interface DeviceStatus {
   deviceId: string;
   customerId: string;
+  customerName?: string | null;
   tapName?: string | null;
   online: boolean;
   lastSeen: number;
@@ -243,4 +244,16 @@ export interface ShareRequest {
   allocatedLiters: number;
   status: ShareStatus;
   createdAt: number;
+}
+
+export interface TapInfo {
+  deviceId: string;
+  deviceName: string;
+  ownerName: string;
+  ownerCustomerId: string;
+  balance: number;
+  online: boolean;
+  location?: string;
+  dispensedLiters?: number;
+  currentValveState?: string;
 }

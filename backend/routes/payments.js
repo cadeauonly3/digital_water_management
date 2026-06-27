@@ -1,4 +1,5 @@
 const express = require('express');
+const crypto = require('crypto');
 const { requireAdmin, requireAuth, requireCustomerOrAdmin } = require('../middleware/auth');
 
 module.exports = (pool) => {
@@ -12,7 +13,7 @@ module.exports = (pool) => {
   }
 
   function generateTransactionId() {
-    return 'TXN-' + Date.now() + '-' + Math.random().toString(36).substr(2, 9);
+    return 'TXN-' + Date.now() + '-' + crypto.randomBytes(6).toString('hex');
   }
 
   // Process payment
@@ -42,7 +43,13 @@ module.exports = (pool) => {
 
       const month = getCurrentMonthKey();
       const suggestedAmount = user.monthly_bill || user.total_liters * user.price_per_liter;
-      const amountPaid = customAmount || suggestedAmount;
+      let amountPaid = suggestedAmount;
+      if (customAmount !== undefined && customAmount !== null) {
+        amountPaid = parseFloat(customAmount);
+        if (isNaN(amountPaid) || amountPaid <= 0) {
+          throw new Error('Invalid payment amount');
+        }
+      }
       const transactionId = generateTransactionId();
 
       // Get monthly usage for current month

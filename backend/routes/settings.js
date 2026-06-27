@@ -1,9 +1,10 @@
 const express = require('express');
+const { requireAdmin } = require('../middleware/auth');
 
 module.exports = (pool) => {
   const router = express.Router();
 
-  // Get settings
+  // Get settings (public - used by mobile app)
   router.get('/', async (req, res) => {
     try {
       const result = await pool.query('SELECT key, value FROM settings');
@@ -18,7 +19,7 @@ module.exports = (pool) => {
     }
   });
 
-  // Get single setting
+  // Get single setting (public)
   router.get('/:key', async (req, res) => {
     try {
       const { key } = req.params;
@@ -35,8 +36,8 @@ module.exports = (pool) => {
     }
   });
 
-  // Update setting
-  router.put('/:key', async (req, res) => {
+  // Update setting (admin only)
+  router.put('/:key', requireAdmin, async (req, res) => {
     try {
       const { key } = req.params;
       const { value } = req.body;
